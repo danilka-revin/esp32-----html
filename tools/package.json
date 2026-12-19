@@ -1,0 +1,13 @@
+{
+  "name": "stampcontrol-tools",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Сборочные инструменты APK: подпись v1/v2/v3 (apk_sign_ts)",
+  "dependencies": {
+    "apk_sign_ts": "^1.0.1"
+  },
+  "devDependencies": {
+    "jsdom": "^31.3.0"
+  }
+}
