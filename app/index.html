@@ -168,7 +168,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padd
   background:var(--raised);border:1px solid var(--line);
   color:var(--txt);
   transition:transform .12s var(--ease),background-color .12s var(--ease);
-  flex:1;min-height:44px;
+  flex:1;min-height:44px;touch-action:manipulation;
   display:flex;align-items:center;justify-content:center;gap:8px;
 }
 .btn:active{transform:scale(.97);background:#202634}
@@ -423,6 +423,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padd
 #modal .mb{display:flex;gap:12px;margin-top:24px}
 #modal .mb .btn{min-height:44px}
 #toasts{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:95;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+#errBox{display:none;position:fixed;left:16px;right:16px;bottom:16px;z-index:999;background:#1c1216;border:1px solid rgba(229,72,77,.55);color:#f2b8ba;padding:12px 16px;border-radius:8px;font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap}
 .toast{
   background:#1a1e28;border:1px solid var(--line2);border-radius:var(--r-ctl);
   padding:12px 20px;font-weight:500;font-size:14px;color:var(--txt);
@@ -485,17 +486,17 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padd
             <input type="text" id="inOpName" maxlength="60" placeholder="Штамп М-12, левое крыло">
           </div>
           <div class="field full">
-            <label>Длительность смены</label>
+            <label>Длительность смены, мин</label>
             <div class="chips" id="durChips">
-              <button class="chip" data-min="240">4 часа</button>
-              <button class="chip" data-min="480">8 часов</button>
-              <button class="chip" data-min="720">12 часов</button>
-              <button class="chip" data-min="1440">24 часа</button>
+              <button class="chip" data-min="240">240 мин</button>
+              <button class="chip" data-min="480">480 мин</button>
+              <button class="chip" data-min="720">720 мин</button>
+              <button class="chip" data-min="1440">1440 мин</button>
             </div>
             <div class="durCustom">
-              <input type="number" id="inDurH" min="0" max="48" value="8"><span>ч</span>
-              <input type="number" id="inDurM" min="0" max="59" value="0"><span>мин</span>
+              <input type="number" id="inDurMin" min="1" max="2880" value="480"><span>минут</span>
             </div>
+            <div class="hint">480 мин = 8 ч, 720 мин = 12 ч</div>
           </div>
           <div class="field">
             <label>План на смену, шт</label>
@@ -731,6 +732,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padd
 </div>
 
 <div id="toasts"></div>
+<div id="errBox"></div>
 <canvas id="fx"></canvas>
 <div id="flash"></div>
 
@@ -742,6 +744,18 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padd
    green — в темпе, blue — перегоняешь.
    Всё хранится в localStorage, работает офлайн.
    ================================================================ */
+
+/* Диагностика: если что-то упадёт при загрузке — покажем причину на экране */
+window.addEventListener('error', function(e){
+  try{
+    var b = document.getElementById('errBox');
+    if(b && !b.textContent){ b.textContent = 'Ошибка: ' + (e.message || 'неизвестно'); b.style.display = 'block'; }
+  }catch(x){}
+});
+
+/* Глубокая копия через JSON — работает в любых браузерах
+   (structuredClone есть только со Chrome 98 / Safari 15.4) */
+const clone = o => JSON.parse(JSON.stringify(o));
 
 /* ---------------- хранилище ---------------- */
 const KEY = 'stampcontrol_v1';
@@ -763,13 +777,13 @@ let st = load();
 function load(){
   try{
     const raw = store.get(KEY);
-    if(!raw) return structuredClone(DEFAULTS);
-    const p = JSON.parse(raw);
-    return Object.assign(structuredClone(DEFAULTS), p, {
+    if(!raw) return clone(DEFAULTS);
+    const p = JSON.parse(raw) || {};
+    return Object.assign(clone(DEFAULTS), p, {
       settings:Object.assign({}, DEFAULTS.settings, p.settings||{}),
       records:Object.assign({}, DEFAULTS.records, p.records||{})
     });
-  }catch(e){ return structuredClone(DEFAULTS); }
+  }catch(e){ return clone(DEFAULTS); }
 }
 function save(){ try{ store.set(KEY, JSON.stringify(st)); }catch(e){} }
 
@@ -854,11 +868,12 @@ function confirmDlg(title, text, okLabel){
 }
 
 /* ---------------- конфетти (после выполнения плана) ---------------- */
-const fx = $('fx'), fxc = fx.getContext('2d');
+const fx = $('fx'), fxc = (fx && fx.getContext) ? fx.getContext('2d') : null;
 let parts = [], fxRAF = 0;
-function fitFx(){ fx.width = innerWidth*devicePixelRatio; fx.height = innerHeight*devicePixelRatio; fxc.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0); }
+function fitFx(){ if(!fxc) return; fx.width = innerWidth*devicePixelRatio; fx.height = innerHeight*devicePixelRatio; fxc.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0); }
 addEventListener('resize', fitFx); fitFx();
 function confetti(n){
+  if(!fxc) return;
   /* цвета только из палитры: зелёный, синий, янтарный, светлый */
   const colors=['#4cc38a','#4c8dff','#dd9b3a','#eef0f5'];
   for(let i=0;i<(n||120);i++){
@@ -870,6 +885,7 @@ function confetti(n){
   if(!fxRAF) fxRAF = requestAnimationFrame(fxLoop);
 }
 function fxLoop(){
+  if(!fxc){ fxRAF=0; return; }
   fxc.clearRect(0,0,innerWidth,innerHeight);
   parts = parts.filter(p=>p.life>0 && p.y<innerHeight+40);
   for(const p of parts){
@@ -974,8 +990,7 @@ function renderHeader(now){
 function renderSetup(){
   const S1 = st.settings;
   $('inOpName').value = S1.opName;
-  $('inDurH').value = Math.floor(S1.durMin/60);
-  $('inDurM').value = S1.durMin%60;
+  $('inDurMin').value = S1.durMin;
   $('inPlan').value = S1.plan;
   $('inRate').value = Math.max(1, Math.round(S1.plan/(S1.durMin/60)));
   $('inDefectLimit').value = S1.defectLimit;
@@ -988,7 +1003,8 @@ function renderSetup(){
 }
 
 function drawSpark(){
-  const cv = $('spark'), ctx = cv.getContext('2d');
+  const cv = $('spark'), ctx = cv.getContext ? cv.getContext('2d') : null;
+  if(!ctx) return;
   const W = cv.width, H = cv.height;
   ctx.clearRect(0,0,W,H);
   const s = S(); if(!s) return;
@@ -1371,9 +1387,7 @@ function startShift(){
 function readSetupForm(){
   const S1 = st.settings;
   S1.opName = ($('inOpName').value||'').trim() || 'Деталь';
-  const h = clamp(parseInt($('inDurH').value,10)||0, 0, 48);
-  const m = clamp(parseInt($('inDurM').value,10)||0, 0, 59);
-  S1.durMin = Math.max(1, h*60+m);
+  S1.durMin = clamp(parseInt($('inDurMin').value,10)||480, 1, 2880);
   S1.plan = Math.max(1, parseInt($('inPlan').value,10)||1);
   S1.defectLimit = Math.max(0, parseFloat(String($('inDefectLimit').value).replace(',','.'))||0);
   S1.idleSec = Math.max(10, parseInt($('inIdleSec').value,10)||90);
@@ -1381,7 +1395,7 @@ function readSetupForm(){
   S1.haptic = $('tgHaptic').checked;
 }
 function linkRate(src){
-  const durH = (clamp(parseInt($('inDurH').value,10)||0,0,48) + clamp(parseInt($('inDurM').value,10)||0,0,59)/60) || 1;
+  const durH = ((parseInt($('inDurMin').value,10)||60)/60) || 1;
   if(src==='rate'){ $('inPlan').value = Math.max(1, Math.round((parseInt($('inRate').value,10)||0)*durH)); }
   else { $('inRate').value = Math.max(1, Math.round((parseInt($('inPlan').value,10)||0)/durH)); }
 }
@@ -1497,7 +1511,7 @@ function bind(){
   $('btnResetData').onclick = async ()=>{
     const ok = await confirmDlg('Сбросить все данные?', 'Настройки, история и текущая смена будут удалены.', 'Сбросить');
     if(ok){
-      st = structuredClone(DEFAULTS); save();
+      st = clone(DEFAULTS); save();
       $('drawer').classList.remove('open');
       showView('setup'); renderSetup(); renderHeader();
       toast('Данные сброшены', '', 1800);
@@ -1509,10 +1523,10 @@ function bind(){
       'Понятно');
   };
 
-  ['inOpName','inDurH','inDurM','inPlan','inDefectLimit','inIdleSec'].forEach(id=>{
+  ['inOpName','inDurMin','inPlan','inDefectLimit','inIdleSec'].forEach(id=>{
     $(id).addEventListener('input', ()=>{
       readSetupForm();
-      if(id==='inDurH' || id==='inDurM') linkRate('plan');
+      if(id==='inDurMin') linkRate('plan');
       save();
       document.querySelectorAll('#durChips .chip').forEach(c=>c.classList.toggle('on', +c.dataset.min===st.settings.durMin));
     });
@@ -1524,7 +1538,7 @@ function bind(){
   document.querySelectorAll('#durChips .chip').forEach(c=>{
     c.onclick = ()=>{
       const min = +c.dataset.min;
-      $('inDurH').value = Math.floor(min/60); $('inDurM').value = min%60;
+      $('inDurMin').value = min;
       readSetupForm(); linkRate('plan'); save();
       document.querySelectorAll('#durChips .chip').forEach(x=>x.classList.toggle('on', x===c));
       sClick();
