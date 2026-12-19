@@ -1,5 +1,6 @@
-/* Функциональный тест интерфейса «Штамп-Контроль» в jsdom:
-   смена → штампы → брак → отмена → пауза → завершение → история. */
+/* Функциональный тест «Штамп-Контроль» (jsdom):
+   смена → штампы → брак → отмена → пауза → завершение → история
+   + спектр темпа + проверка отсутствия эмодзи в интерфейсе. */
 import { JSDOM, VirtualConsole } from 'jsdom';
 import { readFileSync } from 'node:fs';
 
@@ -46,12 +47,23 @@ function check(name, cond, extra = '') {
 }
 function visible(id) { return !$(id).classList.contains('hidden'); }
 
+/* --- спектр темпа: чистая функция --- */
+const PS = window.StampControl.paceState;
+const DUR = 480 * 60000;
+check('спектр: начало смены — в темпе', PS(0, DUR, 0, 600).key === 'green');
+check('спектр: отстаёшь — красный', PS(DUR * 0.9, DUR, 10, 600).key === 'red');
+check('спектр: ниже темпа — жёлтый', PS(DUR * 0.5, DUR, 270, 600).key === 'amber');
+check('спектр: в темпе — зелёный', PS(DUR * 0.5, DUR, 310, 600).key === 'green');
+check('спектр: перегоняешь — синий', PS(DUR * 0.1, DUR, 200, 600).key === 'blue');
+check('спектр: план выполнен — зелёный', PS(DUR, DUR, 600, 600).key === 'green'
+  && PS(DUR, DUR, 600, 600).label === 'План выполнен');
+
 /* --- старт: экран настройки --- */
 check('загрузка: экран настройки', visible('viewSetup'));
+check('легенда спектра на экране настройки', !!document.querySelector('.spectrumLegend'));
 check('план по умолчанию 600', $('inPlan').value === '600', $('inPlan').value);
 check('темп связан с планом', $('inRate').value === '75', $('inRate').value);
 
-/* меняем длительность на 12ч → темп пересчитался */
 $('inDurH').value = '12';
 $('inDurH').dispatchEvent(new window.Event('input', { bubbles: true }));
 check('темп пересчитан для 12ч', $('inRate').value === '50', $('inRate').value);
@@ -61,13 +73,17 @@ $('inDurH').dispatchEvent(new window.Event('input', { bubbles: true }));
 /* --- начало смены --- */
 $('btnStart').click();
 check('после «Начать» экран смены', visible('viewShift'));
-check('чип статуса: смена идёт', $('statusChip').textContent.includes('СМЕНА ИДЁТ'), $('statusChip').textContent);
+check('лампа шапки: зелёная, в темпе',
+  $('statusChip').classList.contains('s-green') && $('statusChipTxt').textContent === 'В темпе',
+  $('statusChip').className + '/' + $('statusChipTxt').textContent);
+check('бейдж темпа зелёный', $('paceBadge').className.includes('p-green'), $('paceBadge').className);
 
-/* --- 5 штампов (с паузой > 350 мс из-за дебаунса) --- */
+/* --- 5 штампов (дебаунс 350 мс) --- */
 for (let i = 0; i < 5; i++) { $('btnStamp').click(); await sleep(380); }
 check('5 штампов → счётчик 5', $('goodCount').textContent.replace(/\s/g, '') === '5', $('goodCount').textContent);
 check('осталось 595', $('leftCount').textContent.replace(/\s/g, '') === '595', $('leftCount').textContent);
-check('прогноз: успеваю', $('forecastBadge').textContent.includes('УСПЕВАЮ') && !$('forecastBadge').textContent.includes('НЕ'), $('forecastBadge').textContent);
+check('прогноз: успеваю', $('forecastBadge').textContent.includes('Успеваю')
+  && !$('forecastBadge').textContent.includes('Не успеваю'), $('forecastBadge').textContent);
 
 /* --- брак --- */
 $('btnDefect').click(); await sleep(380);
@@ -83,12 +99,14 @@ check('undo убирает брак', $('badCount').textContent === '0' && $('to
 /* --- пауза --- */
 $('btnPause').click();
 check('оверлей паузы открыт', visible('pauseOverlay'));
-check('чип: перерыв', $('statusChip').textContent.includes('ПЕРЕРЫВ'), $('statusChip').textContent);
+check('чип: перерыв, янтарная лампа',
+  $('statusChip').classList.contains('s-amber') && $('statusChipTxt').textContent === 'Перерыв',
+  $('statusChip').className + '/' + $('statusChipTxt').textContent);
 await sleep(400);
 $('btnResume').click();
 check('оверлей паузы закрыт', !visible('pauseOverlay'));
+check('после паузы лампа снова зелёная', $('statusChip').classList.contains('s-green'));
 
-/* --- простой-баннер не должен быть виден сразу после штампа --- */
 check('нет ложного баннера простоя', $('idleBanner').classList.contains('hidden'));
 
 /* --- завершение смены --- */
@@ -102,8 +120,7 @@ check('процент выполнения на итогах', /%$/.test($('sumP
 check('в итогах 8 карточек', $('sumGrid').children.length === 8, String($('sumGrid').children.length));
 
 /* --- история --- */
-const raw = window.localStorage.getItem('stampcontrol_v1');
-const state = JSON.parse(raw);
+const state = JSON.parse(window.localStorage.getItem('stampcontrol_v1'));
 check('смена сохранена в истории', state.history.length === 1);
 check('в истории 5 готово', state.history[0].good === 5, JSON.stringify(state.history[0]));
 check('сдвиг сброшен', state.shift === null);
@@ -118,12 +135,19 @@ $('btnHistBack').click();
 $('btnNewShift').click();
 check('вернулись к настройке', visible('viewSetup'));
 
-/* --- «как это работает» --- */
 $('btnAbout').click();
 check('справка открывается', visible('modal'));
 $('modalCancel').click();
 
-/* --- ошибки исполнения --- */
+/* --- unslop: в интерфейсе нет эмодзи --- */
+const EMOJI = ['🏭','📋','🔔','🎯','🔮','⏳','⚠️','▶','⏸','🏁','↩','📚','💡','🏆','📈','💪','🎉','🗑','⬇','⚙️','☕','⭐','🔥','⏱','✅','⛔','🍀','👋','⚒'];
+const uiText = document.getElementById('app').textContent + document.getElementById('pauseOverlay').textContent;
+const found = EMOJI.filter(e => uiText.includes(e));
+check('эмодзи в интерфейсе нет', found.length === 0, found.join(' '));
+
+/* --- unslop: нет восклицательных знаков в тексте --- */
+check('нет восклицательных знаков', !uiText.includes('!'));
+
 check('ошибок JS нет', errors.length === 0, errors.join(' | '));
 
 window.close();

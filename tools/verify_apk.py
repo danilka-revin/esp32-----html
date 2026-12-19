@@ -76,7 +76,7 @@ if ob and ob.get_code():
 print("== assets ==")
 check("index.html в APK", "assets/index.html" in a.get_files())
 html = a.get_file("assets/index.html")
-for token in [b"btnStamp", b"btnDefect", "НАЧАТЬ".encode(), b"localStorage"]:
+for token in [b"btnStamp", b"btnDefect", "Начать смену".encode(), "перегоняешь".encode(), b"localStorage"]:
     check(f"интерфейс содержит {token[:24]!r}", token in html)
 
 print()

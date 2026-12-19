@@ -24,7 +24,7 @@
     invoke-direct {v0, p0}, Landroid/webkit/WebView;-><init>(Landroid/content/Context;)V
 
     # Тёмный фон сразу, чтобы не мигало белым при старте
-    const v1, 0xff0a0e14
+    const v1, 0xff0b0d14
     invoke-virtual {v0, v1}, Landroid/webkit/WebView;->setBackgroundColor(I)V
 
     # Экран не гаснет во время смены

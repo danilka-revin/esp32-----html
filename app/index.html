@@ -3,40 +3,48 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#0a0e14">
+<meta name="theme-color" content="#0b0d14">
 <title>Штамп-Контроль — учёт деталей за смену</title>
 <style>
 /* ============================================================
-   ШТАМП-КОНТРОЛЬ · офлайн-приложение для планшета оператора
-   Тёмная «индустриальная» тема, крупные кнопки под палец.
+   ШТАМП-КОНТРОЛЬ · офлайн-приложение оператора штамповки
+   Направление: ночная смена у пресса — графитовая сталь,
+   приборная панель, сигнальные лампы темпа.
+   Спектр темпа: красный — отстаёшь, жёлтый — ниже темпа,
+   зелёный — в темпе, синий — перегоняешь.
    ============================================================ */
 :root{
-  --bg:#0a0e14;
-  --bg2:#0e141c;
-  --card:rgba(255,255,255,.045);
-  --card-brd:rgba(255,255,255,.09);
-  --txt:#e8eef6;
-  --dim:#8b98ab;
-  --cyan:#22d3ee;
-  --cyan2:#06b6d4;
-  --green:#34d399;
-  --amber:#fbbf24;
-  --red:#f87171;
-  --violet:#a78bfa;
-  --r:20px;
-  --shadow:0 10px 30px rgba(0,0,0,.35);
-  --ease:cubic-bezier(.2,.85,.25,1);
+  /* Ink ramp — нейтраль приборной панели */
+  --panel:#07080d;
+  --bg:#0b0d14;
+  --card:#11141c;
+  --raised:#1a1e28;
+  --line:rgba(238,240,245,.08);
+  --line2:rgba(238,240,245,.14);
+  --txt:#eef0f5;
+  --txt2:#a3a9b8;
+  --txt3:#7a8296;
+  --off:#eef0f5;
+  --on-off:#10141c;
+  /* Спектр темпа — сигнальные лампы */
+  --red:#e5484d;
+  --amber:#dd9b3a;
+  --green:#4cc38a;
+  --blue:#4c8dff;
+  --pace:var(--txt3);
+  --r-card:14px;
+  --r-ctl:8px;
+  --r-tag:6px;
+  --ease:cubic-bezier(.22,1,.36,1);
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{
-  background:
-    radial-gradient(1200px 700px at 85% -10%, rgba(34,211,238,.10), transparent 60%),
-    radial-gradient(900px 600px at -10% 110%, rgba(167,139,250,.08), transparent 55%),
-    var(--bg);
+  background:var(--bg);
   color:var(--txt);
   font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
-  font-size:16px;
+  font-size:14.5px;
+  line-height:1.45;
   overflow:hidden;
   user-select:none;
   -webkit-user-select:none;
@@ -44,69 +52,76 @@ body{
 }
 button,input{font-family:inherit;color:inherit}
 button{border:0;cursor:pointer;background:none}
-.num{font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.num{font-variant-numeric:tabular-nums}
 .hidden{display:none!important}
+svg{display:block}
 
 /* ---------- каркас ---------- */
 #app{display:flex;flex-direction:column;height:100vh;height:100dvh}
 header{
-  display:flex;align-items:center;gap:14px;
-  padding:10px 18px;
-  background:rgba(10,14,20,.75);
-  backdrop-filter:blur(14px);
-  border-bottom:1px solid var(--card-brd);
+  display:flex;align-items:center;gap:16px;
+  height:60px;padding:0 24px;
+  background:var(--panel);
+  border-bottom:1px solid var(--line);
   z-index:20;flex:0 0 auto;
 }
-.brand{display:flex;align-items:center;gap:11px;min-width:0}
-.brand .logo{
-  width:38px;height:38px;border-radius:12px;flex:0 0 auto;
-  background:linear-gradient(145deg,#164e63,#0e7490 55%,#22d3ee);
-  display:grid;place-items:center;font-size:19px;
-  box-shadow:0 4px 14px rgba(34,211,238,.35), inset 0 1px 0 rgba(255,255,255,.25);
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.brand .mark{
+  width:32px;height:32px;border-radius:var(--r-ctl);flex:0 0 auto;
+  background:var(--raised);
+  border:1px solid var(--line2);
+  display:grid;place-items:center;color:var(--txt2);
 }
-.brand h1{font-size:17px;font-weight:800;letter-spacing:.06em;white-space:nowrap}
-.brand .sub{font-size:11.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34vw}
+.brand h1{font-size:16px;font-weight:600;letter-spacing:0;white-space:nowrap}
+.brand .sub{font-size:12px;color:var(--txt3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:32vw}
 #statusChip{
   margin-left:auto;
-  font-size:12.5px;font-weight:700;letter-spacing:.08em;
-  padding:7px 13px;border-radius:999px;border:1px solid var(--card-brd);
-  color:var(--dim);background:rgba(255,255,255,.04);white-space:nowrap;
+  display:flex;align-items:center;gap:8px;
+  font-size:13px;font-weight:500;
+  padding:6px 12px;border-radius:var(--r-ctl);
+  background:var(--raised);border:1px solid var(--line);
+  color:var(--txt2);white-space:nowrap;
 }
-#statusChip.on{color:#052e22;background:linear-gradient(180deg,#6ee7b7,#34d399);border-color:transparent;box-shadow:0 0 18px rgba(52,211,153,.45)}
-#statusChip.paused{color:#451a03;background:linear-gradient(180deg,#fcd34d,#fbbf24);border-color:transparent}
-.topClock{text-align:right;line-height:1.15}
-.topClock .t1{font-size:19px;font-weight:800}
-.topClock .t2{font-size:11px;color:var(--dim);letter-spacing:.05em}
+.lamp{width:8px;height:8px;border-radius:50%;background:var(--txt3);flex:0 0 auto}
+#statusChip.s-red{color:#f2b8ba;border-color:rgba(229,72,77,.45);background:rgba(229,72,77,.12)}
+#statusChip.s-red .lamp{background:var(--red)}
+#statusChip.s-amber{color:#ecc893;border-color:rgba(221,155,58,.45);background:rgba(221,155,58,.1)}
+#statusChip.s-amber .lamp{background:var(--amber)}
+#statusChip.s-green{color:#a8e6c9;border-color:rgba(76,195,138,.45);background:rgba(76,195,138,.1)}
+#statusChip.s-green .lamp{background:var(--green)}
+#statusChip.s-blue{color:#b7ccff;border-color:rgba(76,141,255,.45);background:rgba(76,141,255,.1)}
+#statusChip.s-blue .lamp{background:var(--blue)}
+.topClock{text-align:right;line-height:1.2}
+.topClock .t1{font-size:17px;font-weight:500}
+.topClock .t2{font-size:11px;color:var(--txt3)}
 .iconBtn{
-  width:44px;height:44px;border-radius:14px;font-size:19px;
-  background:rgba(255,255,255,.05);border:1px solid var(--card-brd);
-  display:grid;place-items:center;transition:transform .15s var(--ease),background .2s;
+  width:36px;height:36px;border-radius:var(--r-ctl);color:var(--txt2);
+  background:var(--raised);border:1px solid var(--line);
+  display:grid;place-items:center;
+  transition:background-color .12s var(--ease),transform .12s var(--ease);
 }
-.iconBtn:active{transform:scale(.92);background:rgba(255,255,255,.1)}
+.iconBtn:active{transform:scale(.94);background:#202634}
 
-main{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:16px 18px 22px}
-.view{max-width:1360px;margin:0 auto}
+main{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:24px 24px 32px}
+.view{max-width:1440px;margin:0 auto}
 
 /* ---------- карточки ---------- */
 .card{
   background:var(--card);
-  border:1px solid var(--card-brd);
-  border-radius:var(--r);
-  box-shadow:var(--shadow);
-  backdrop-filter:blur(10px);
-  padding:16px 18px;
-  position:relative;overflow:hidden;
+  border:1px solid var(--line);
+  border-radius:var(--r-card);
+  padding:20px;
+  position:relative;
 }
 .card h3{
-  font-size:11.5px;font-weight:800;letter-spacing:.14em;color:var(--dim);
-  text-transform:uppercase;margin-bottom:10px;display:flex;align-items:center;gap:7px;
+  font-size:12px;font-weight:500;color:var(--txt3);
+  margin-bottom:16px;
 }
-.card h3 .ic{font-size:14px}
 
 /* ---------- сетка смены ---------- */
-.shiftGrid{display:grid;gap:14px;grid-template-columns:1fr}
+.shiftGrid{display:grid;gap:16px;grid-template-columns:1fr}
 @media (min-width:1000px){
-  .shiftGrid{grid-template-columns:repeat(12,1fr);grid-auto-rows:minmax(150px,auto)}
+  .shiftGrid{grid-template-columns:repeat(12,1fr);grid-auto-rows:minmax(152px,auto)}
   .z-stamp{grid-column:span 4;grid-row:span 2}
   .z-progress{grid-column:span 5}
   .z-forecast{grid-column:span 3}
@@ -115,290 +130,314 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padd
   .z-defect{grid-column:span 4}
 }
 
-/* ---------- кнопка ШТАМП ---------- */
-.z-stamp{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+/* ---------- кнопка ШТАМП — клавиша пресса ---------- */
+.z-stamp{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
 #btnStamp{
-  --sz:min(31vh,250px);
+  --sz:min(30vh,232px);
   width:var(--sz);height:var(--sz);border-radius:50%;
-  font-size:calc(var(--sz)*.185);font-weight:900;letter-spacing:.05em;color:#04222b;
-  background:radial-gradient(120% 120% at 30% 22%, #a5f3fc, #22d3ee 45%, #0891b2 85%);
-  box-shadow:0 0 0 6px rgba(34,211,238,.14), 0 0 44px rgba(34,211,238,.5), 0 16px 34px rgba(0,0,0,.5), inset 0 -8px 18px rgba(0,0,0,.18), inset 0 3px 6px rgba(255,255,255,.55);
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
-  transition:transform .09s var(--ease), box-shadow .2s;
+  font-size:30px;font-weight:600;color:var(--on-off);
+  background:#e7eaef;
+  box-shadow:inset 0 -6px 0 rgba(0,0,0,.14), inset 0 1px 0 rgba(255,255,255,.9), 0 2px 6px rgba(0,0,0,.4);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+  transition:transform .1s var(--ease), background-color .12s var(--ease);
   position:relative;overflow:hidden;touch-action:manipulation;
 }
-#btnStamp .cap{font-size:.42em;font-weight:800;letter-spacing:.24em;opacity:.75}
-#btnStamp:active,#btnStamp.hit{transform:scale(.945);box-shadow:0 0 0 4px rgba(34,211,238,.2),0 0 26px rgba(34,211,238,.65),0 8px 18px rgba(0,0,0,.5), inset 0 -6px 14px rgba(0,0,0,.2)}
+#btnStamp .cap{font-size:12px;font-weight:500;letter-spacing:.04em;color:#5b6472}
+#btnStamp:active,#btnStamp.hit{transform:scale(.965);background:#d8dce3}
 #btnStamp .ripple{
-  position:absolute;left:50%;top:50%;width:10px;height:10px;border-radius:50%;
-  background:rgba(255,255,255,.75);transform:translate(-50%,-50%) scale(1);opacity:.9;
-  animation:ripple .55s var(--ease) forwards;pointer-events:none;
+  position:absolute;left:50%;top:50%;width:12px;height:12px;border-radius:50%;
+  background:rgba(16,20,28,.16);transform:translate(-50%,-50%) scale(1);opacity:1;
+  animation:ripple .45s var(--ease) forwards;pointer-events:none;
 }
-@keyframes ripple{to{transform:translate(-50%,-50%) scale(34);opacity:0}}
+@keyframes ripple{to{transform:translate(-50%,-50%) scale(26);opacity:0}}
 .float1{
-  position:absolute;font-weight:900;font-size:30px;color:var(--cyan);
-  text-shadow:0 0 18px rgba(34,211,238,.9);pointer-events:none;z-index:5;
-  animation:floatUp .9s var(--ease) forwards;
+  position:absolute;font-weight:600;font-size:24px;color:var(--txt);
+  pointer-events:none;z-index:5;
+  animation:floatUp .85s var(--ease) forwards;
 }
-.float1.bad{color:var(--red);text-shadow:0 0 18px rgba(248,113,113,.9)}
-@keyframes floatUp{0%{opacity:0;transform:translateY(6px) scale(.7)}25%{opacity:1;transform:translateY(-14px) scale(1.1)}100%{opacity:0;transform:translateY(-76px) scale(1)}}
-.stampHint{font-size:12.5px;color:var(--dim);text-align:center;line-height:1.5}
-.stampHint b{color:var(--cyan);font-weight:700}
-.rowBtns{display:flex;gap:10px;width:100%;max-width:340px}
+.float1.bad{color:var(--red)}
+@keyframes floatUp{0%{opacity:0;transform:translateY(4px) scale(.8)}25%{opacity:1;transform:translateY(-12px) scale(1)}100%{opacity:0;transform:translateY(-64px) scale(1)}}
+.stampHint{font-size:12.5px;color:var(--txt3);text-align:center;line-height:1.5}
+.stampHint b{color:var(--txt2);font-weight:500}
+.rowBtns{display:flex;gap:8px;width:100%;max-width:320px}
+
+/* ---------- кнопки ---------- */
 .btn{
-  border-radius:16px;padding:14px 18px;font-size:15.5px;font-weight:800;letter-spacing:.03em;
-  background:rgba(255,255,255,.06);border:1px solid var(--card-brd);
-  transition:transform .12s var(--ease),filter .2s,background .2s;flex:1;
-  display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;
+  border-radius:var(--r-ctl);padding:0 20px;
+  font-size:14.5px;font-weight:500;
+  background:var(--raised);border:1px solid var(--line);
+  color:var(--txt);
+  transition:transform .12s var(--ease),background-color .12s var(--ease);
+  flex:1;min-height:44px;
+  display:flex;align-items:center;justify-content:center;gap:8px;
 }
-.btn:active{transform:scale(.96)}
+.btn:active{transform:scale(.97);background:#202634}
 .btn.primary{
-  background:linear-gradient(180deg,#34d399,#059669);color:#03281c;border-color:transparent;
-  box-shadow:0 8px 22px rgba(5,150,105,.4), inset 0 1px 0 rgba(255,255,255,.4);
+  background:var(--off);color:var(--on-off);border-color:transparent;
+  font-weight:600;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9), 0 2px 6px rgba(0,0,0,.35);
 }
-.btn.cyan{
-  background:linear-gradient(180deg,#38bdf8,#0284c7);color:#041826;border-color:transparent;
-  box-shadow:0 8px 22px rgba(2,132,199,.4), inset 0 1px 0 rgba(255,255,255,.4);
-}
-.btn.danger{
-  background:linear-gradient(180deg,#f87171,#dc2626);color:#2d0505;border-color:transparent;
-  box-shadow:0 8px 22px rgba(220,38,38,.35), inset 0 1px 0 rgba(255,255,255,.35);
-}
-.btn.ghost{background:rgba(255,255,255,.03)}
+.btn.primary:active{background:#d8dce3}
+.btn.danger{background:rgba(229,72,77,.14);border-color:rgba(229,72,77,.4);color:#f2b8ba}
+.btn.danger:active{background:rgba(229,72,77,.22)}
+.btn.ghost{background:transparent;border-color:var(--line2);color:var(--txt2)}
+.btn.ghost:active{background:var(--raised)}
 .btn:disabled{opacity:.4;pointer-events:none}
-.big{font-size:19px}
 
 /* ---------- прогресс ---------- */
-.progressTop{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
-#goodCount{font-size:56px;font-weight:900;line-height:1;color:#fff;text-shadow:0 0 30px rgba(34,211,238,.35)}
-#goodCount.bump{animation:bump .35s var(--ease)}
-@keyframes bump{0%{transform:scale(1)}40%{transform:scale(1.13);color:#a5f3fc}100%{transform:scale(1)}}
-.planOf{font-size:20px;color:var(--dim);font-weight:700}
-#pctText{margin-left:auto;font-size:26px;font-weight:900;color:var(--cyan)}
+.progressTop{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+#goodCount{font-size:44px;font-weight:500;line-height:1;color:var(--txt)}
+#goodCount.bump{animation:bump .3s var(--ease)}
+@keyframes bump{0%{transform:scale(1)}40%{transform:scale(1.06)}100%{transform:scale(1)}}
+.planOf{font-size:16px;color:var(--txt3);font-weight:400}
+#pctText{margin-left:auto;font-size:22px;font-weight:500;color:var(--txt2)}
 .bar{
-  position:relative;height:22px;border-radius:999px;margin-top:14px;
-  background:rgba(255,255,255,.07);overflow:visible;
-  box-shadow:inset 0 2px 6px rgba(0,0,0,.5);
+  position:relative;height:10px;border-radius:var(--r-tag);margin-top:16px;
+  background:var(--raised);
 }
 #progressFill{
-  position:absolute;inset:0 auto 0 0;width:0%;border-radius:999px;
-  background:linear-gradient(90deg,#0891b2,#22d3ee 60%,#67e8f9);
-  box-shadow:0 0 16px rgba(34,211,238,.55);
-  transition:width .6s var(--ease);
+  position:absolute;inset:0;width:100%;border-radius:var(--r-tag);
+  background:var(--pace);
+  transform-origin:left center;transform:scaleX(0);
+  transition:transform .5s var(--ease), background-color .3s var(--ease);
 }
-#progressFill.over{background:linear-gradient(90deg,#059669,#34d399 60%,#6ee7b7);box-shadow:0 0 16px rgba(52,211,153,.55)}
 #normMarker{
-  position:absolute;top:-6px;bottom:-6px;width:3px;border-radius:3px;
-  background:var(--amber);box-shadow:0 0 10px rgba(251,191,36,.9);
-  transition:left .6s var(--ease);left:0%;
+  position:absolute;top:-5px;bottom:-5px;left:0;width:2px;
+  background:var(--txt3);
+  transition:transform .5s var(--ease);
 }
 #normMarker::after{
-  content:'НОРМА';position:absolute;top:-17px;left:50%;transform:translateX(-50%);
-  font-size:9px;font-weight:900;color:var(--amber);letter-spacing:.1em;
+  content:'Норма';position:absolute;top:-16px;left:50%;transform:translateX(-50%);
+  font-size:10px;color:var(--txt3);white-space:nowrap;
 }
-.progressFoot{display:flex;justify-content:space-between;margin-top:12px;font-size:13.5px;color:var(--dim);gap:8px;flex-wrap:wrap}
-#paceBadge{font-weight:800;padding:4px 10px;border-radius:999px;font-size:13px}
-#paceBadge.ahead{background:rgba(52,211,153,.15);color:var(--green);border:1px solid rgba(52,211,153,.4)}
-#paceBadge.behind{background:rgba(251,191,36,.13);color:var(--amber);border:1px solid rgba(251,191,36,.4)}
-#paceBadge.ahead2{background:rgba(52,211,153,.28);color:#d1fae5;border:1px solid var(--green);animation:glowG 1.6s ease-in-out infinite}
-@keyframes glowG{50%{box-shadow:0 0 16px rgba(52,211,153,.5)}}
+.progressFoot{display:flex;justify-content:space-between;margin-top:16px;font-size:13px;color:var(--txt3);gap:8px;flex-wrap:wrap}
+#paceBadge{
+  font-weight:500;padding:4px 10px;border-radius:var(--r-tag);font-size:13px;
+  background:var(--raised);border:1px solid var(--line);color:var(--txt2);
+  transition:color .2s var(--ease),border-color .2s var(--ease),background-color .2s var(--ease);
+}
+#paceBadge.p-red{color:#f2b8ba;border-color:rgba(229,72,77,.5);background:rgba(229,72,77,.12)}
+#paceBadge.p-amber{color:#ecc893;border-color:rgba(221,155,58,.5);background:rgba(221,155,58,.1)}
+#paceBadge.p-green{color:#a8e6c9;border-color:rgba(76,195,138,.5);background:rgba(76,195,138,.1)}
+#paceBadge.p-blue{color:#b7ccff;border-color:rgba(76,141,255,.5);background:rgba(76,141,255,.1)}
+.progressFoot b{color:var(--txt2);font-weight:500}
 
 /* ---------- прогноз ---------- */
 .forecastBadge{
-  display:flex;align-items:center;justify-content:center;gap:9px;
-  border-radius:15px;padding:13px 10px;font-weight:900;font-size:19px;letter-spacing:.04em;
-  margin-bottom:12px;transition:.3s;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  border-radius:var(--r-ctl);padding:12px;font-weight:600;font-size:16px;
+  margin-bottom:12px;border:1px solid var(--line);
+  background:var(--raised);color:var(--txt2);
 }
-.forecastBadge.ok{background:linear-gradient(180deg,rgba(52,211,153,.25),rgba(52,211,153,.12));color:#6ee7b7;border:1px solid rgba(52,211,153,.55);box-shadow:0 0 22px rgba(52,211,153,.22)}
-.forecastBadge.no{background:linear-gradient(180deg,rgba(248,113,113,.25),rgba(248,113,113,.1));color:#fca5a5;border:1px solid rgba(248,113,113,.55);animation:pulseRed 1.4s ease-in-out infinite}
-@keyframes pulseRed{50%{box-shadow:0 0 24px rgba(248,113,113,.45)}}
-.fRow{display:flex;justify-content:space-between;align-items:center;padding:7.5px 0;font-size:14.5px;border-bottom:1px dashed rgba(255,255,255,.07)}
+.forecastBadge.ok{background:rgba(76,195,138,.12);color:#a8e6c9;border-color:rgba(76,195,138,.45)}
+.forecastBadge.no{background:rgba(229,72,77,.14);color:#f2b8ba;border-color:rgba(229,72,77,.5)}
+.fRow{display:flex;justify-content:space-between;align-items:center;padding:8px 0;font-size:13.5px;color:var(--txt3);border-bottom:1px solid var(--line)}
 .fRow:last-child{border-bottom:0}
-.fRow .v{font-weight:800;font-size:16.5px}
-.fRow .v.green{color:var(--green)} .fRow .v.amber{color:var(--amber)} .fRow .v.cyan{color:var(--cyan)}
+.fRow .v{font-weight:500;font-size:14.5px;color:var(--txt)}
+.fRow .v.green{color:var(--green)} .fRow .v.amber{color:var(--amber)} .fRow .v.red{color:var(--red)}
 
 /* ---------- время ---------- */
-.timeBig{font-size:44px;font-weight:900;line-height:1.05;color:#fff}
-.timeBig.warn{color:var(--amber)} .timeBig.over{color:var(--red)}
-.timeLbl{font-size:11.5px;letter-spacing:.14em;color:var(--dim);font-weight:800;text-transform:uppercase;margin-bottom:5px}
-.timeSub{display:flex;justify-content:space-between;margin-top:12px;font-size:13.5px;color:var(--dim)}
-.timeSub b{color:var(--txt)}
-#overtimeBox{margin-top:10px;padding:8px 12px;border-radius:12px;background:rgba(248,113,113,.12);border:1px solid rgba(248,113,113,.4);color:#fca5a5;font-weight:800;font-size:14.5px;text-align:center}
+.timeBig{font-size:36px;font-weight:500;line-height:1.1;color:var(--txt)}
+.timeBig.warn{color:var(--amber)}
+.timeBig.over{color:var(--red)}
+.timeLbl{font-size:12px;color:var(--txt3);margin-bottom:6px}
+.timeSub{display:flex;justify-content:space-between;margin-top:12px;font-size:13px;color:var(--txt3)}
+.timeSub b{color:var(--txt2);font-weight:500}
+#overtimeBox{margin-top:12px;padding:8px 12px;border-radius:var(--r-ctl);background:rgba(229,72,77,.12);border:1px solid rgba(229,72,77,.4);color:#f2b8ba;font-weight:500;font-size:13.5px;text-align:center}
 
-/* ---------- цикл ---------- */
-.cycRow{display:flex;gap:10px;margin-bottom:10px}
-.cyc{flex:1;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:9px 8px;text-align:center}
-.cyc .l{font-size:10.5px;letter-spacing:.1em;color:var(--dim);font-weight:800;text-transform:uppercase}
-.cyc .v{font-size:24px;font-weight:900;margin-top:3px}
-.cyc.best .v{color:var(--amber)}
-.cyc .u{font-size:11px;color:var(--dim)}
-#spark{width:100%;height:74px;display:block}
-.sparkCap{font-size:11px;color:var(--dim);display:flex;justify-content:space-between;margin-top:2px}
+/* ---------- такт ---------- */
+.cycRow{display:flex;gap:8px;margin-bottom:12px}
+.cyc{flex:1;background:var(--raised);border:1px solid var(--line);border-radius:var(--r-ctl);padding:10px 8px;text-align:center}
+.cyc .l{font-size:11.5px;color:var(--txt3)}
+.cyc .v{font-size:22px;font-weight:500;margin-top:2px;color:var(--txt)}
+.cyc.best .v{color:var(--txt)}
+.cyc .u{font-size:11px;color:var(--txt3)}
+#spark{width:100%;height:72px;display:block}
+.sparkCap{font-size:11.5px;color:var(--txt3);display:flex;justify-content:space-between;margin-top:4px}
 
 /* ---------- брак ---------- */
 .z-defect{display:flex;flex-direction:column}
-.defTop{display:flex;align-items:center;gap:14px}
-#badPct{font-size:46px;font-weight:900;line-height:1;color:var(--green)}
-#badPct.warn{color:var(--amber)} #badPct.bad{color:var(--red);animation:pulseRed 1.2s infinite}
-.defMeta{font-size:13.5px;color:var(--dim);line-height:1.55}
-.defMeta b{color:var(--txt)}
-#badState{font-size:13px;font-weight:800;margin-top:6px;padding:5px 10px;border-radius:999px;display:inline-block}
-#badState.ok{background:rgba(52,211,153,.14);color:var(--green);border:1px solid rgba(52,211,153,.4)}
-#badState.warn{background:rgba(251,191,36,.14);color:var(--amber);border:1px solid rgba(251,191,36,.4)}
-#badState.bad{background:rgba(248,113,113,.16);color:var(--red);border:1px solid rgba(248,113,113,.5)}
+.defTop{display:flex;align-items:center;gap:16px}
+#badPct{font-size:40px;font-weight:500;line-height:1;color:var(--green)}
+#badPct.warn{color:var(--amber)}
+#badPct.bad{color:var(--red)}
+.defMeta{font-size:13.5px;color:var(--txt3);line-height:1.6}
+.defMeta b{color:var(--txt2);font-weight:500}
+#badState{font-size:12.5px;font-weight:500;margin-top:6px;padding:4px 10px;border-radius:var(--r-tag);display:inline-block;background:var(--raised);border:1px solid var(--line);color:var(--txt2)}
+#badState.ok{color:#a8e6c9;border-color:rgba(76,195,138,.4)}
+#badState.warn{color:#ecc893;border-color:rgba(221,155,58,.4)}
+#badState.bad{color:#f2b8ba;border-color:rgba(229,72,77,.45);background:rgba(229,72,77,.1)}
 #btnDefect{
-  margin-top:auto;width:100%;min-height:64px;border-radius:18px;font-size:19px;font-weight:900;letter-spacing:.06em;
-  background:linear-gradient(180deg,#f87171,#b91c1c);color:#fff;border:1px solid rgba(255,255,255,.18);
-  box-shadow:0 10px 26px rgba(185,28,28,.45), inset 0 1px 0 rgba(255,255,255,.35);
-  display:flex;align-items:center;justify-content:center;gap:10px;transition:transform .1s var(--ease);
+  margin-top:auto;width:100%;min-height:56px;border-radius:var(--r-ctl);
+  font-size:16px;font-weight:600;
+  background:rgba(229,72,77,.16);color:#f2b8ba;border:1px solid rgba(229,72,77,.5);
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  transition:transform .1s var(--ease),background-color .12s var(--ease);
   touch-action:manipulation;
 }
-#btnDefect:active{transform:scale(.96)}
+#btnDefect:active{transform:scale(.98);background:rgba(229,72,77,.24)}
 
 /* ---------- нижняя панель ---------- */
-.bottomBar{display:flex;gap:12px;margin-top:14px}
-.bottomBar .btn{min-height:58px;font-size:16px}
+.bottomBar{display:flex;gap:12px;margin-top:16px}
+.bottomBar .btn{min-height:48px}
 
-/* ---------- баннер простоя ---------- */
+/* ---------- предупреждения ---------- */
 #idleBanner{
   display:flex;align-items:center;justify-content:center;gap:10px;
-  margin-bottom:12px;padding:12px 16px;border-radius:16px;font-weight:800;font-size:16px;
-  background:linear-gradient(90deg,rgba(248,113,113,.2),rgba(251,191,36,.15));
-  border:1px solid rgba(248,113,113,.55);color:#fecaca;
-  animation:pulseRed 1.3s infinite;
+  margin-bottom:16px;padding:12px 16px;border-radius:var(--r-ctl);
+  font-weight:500;font-size:14.5px;
+  background:rgba(229,72,77,.14);border:1px solid rgba(229,72,77,.5);color:#f2b8ba;
 }
+#idleBanner .num{font-weight:600}
 
 /* ---------- настройка смены ---------- */
-.setupWrap{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
-.setupHead{text-align:center;padding:12px 0 4px}
-.setupHead .em{font-size:44px}
-.setupHead h2{font-size:27px;font-weight:900;letter-spacing:.04em;margin-top:6px}
-.setupHead p{color:var(--dim);font-size:14.5px;margin-top:7px}
-.formGrid{display:grid;gap:14px;grid-template-columns:1fr}
-@media (min-width:760px){.formGrid{grid-template-columns:1fr 1fr}}
-.field{display:flex;flex-direction:column;gap:7px}
+.setupWrap{max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.setupHead{padding:8px 0 0}
+.setupHead h2{font-size:28px;font-weight:500;letter-spacing:0}
+.setupHead p{color:var(--txt3);font-size:14px;margin-top:8px;max-width:56ch}
+.formGrid{display:grid;gap:16px;grid-template-columns:1fr}
+@media (min-width:720px){.formGrid{grid-template-columns:1fr 1fr}}
+.field{display:flex;flex-direction:column;gap:8px}
 .field.full{grid-column:1/-1}
-.field label{font-size:11.5px;font-weight:800;letter-spacing:.13em;color:var(--dim);text-transform:uppercase}
+.field label{font-size:12.5px;font-weight:500;color:var(--txt3)}
 .field input[type=text],.field input[type=number]{
-  background:rgba(0,0,0,.35);border:1.5px solid rgba(255,255,255,.12);border-radius:15px;
-  padding:15px 16px;font-size:22px;font-weight:800;outline:none;transition:border .2s,box-shadow .2s;width:100%;
+  background:var(--panel);border:1px solid var(--line2);border-radius:var(--r-ctl);
+  padding:12px 14px;font-size:18px;font-weight:500;outline:none;
+  transition:border-color .15s var(--ease);width:100%;
 }
-.field input:focus{border-color:var(--cyan);box-shadow:0 0 0 4px rgba(34,211,238,.16)}
-.field input[type=text]{font-size:17px;font-weight:700}
-.field .hint{font-size:12px;color:var(--dim)}
-.chips{display:flex;gap:9px;flex-wrap:wrap}
+.field input:focus{border-color:var(--blue)}
+.field input[type=text]{font-size:15px}
+.field .hint{font-size:12px;color:var(--txt3)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
 .chip{
-  padding:12px 20px;border-radius:14px;font-size:16px;font-weight:800;
-  background:rgba(255,255,255,.05);border:1.5px solid rgba(255,255,255,.12);transition:.18s;
+  padding:10px 18px;border-radius:var(--r-ctl);font-size:14px;font-weight:500;
+  background:var(--raised);border:1px solid var(--line);color:var(--txt2);
+  transition:background-color .12s var(--ease),color .12s var(--ease),border-color .12s var(--ease);
 }
-.chip.on{background:linear-gradient(180deg,rgba(34,211,238,.3),rgba(34,211,238,.14));border-color:var(--cyan);color:#a5f3fc;box-shadow:0 0 16px rgba(34,211,238,.25)}
-.durCustom{display:flex;gap:9px;align-items:center}
-.durCustom input{max-width:110px;text-align:center}
-.durCustom span{color:var(--dim);font-weight:700}
+.chip.on{background:var(--off);color:var(--on-off);border-color:transparent}
+.durCustom{display:flex;gap:8px;align-items:center}
+.durCustom input{max-width:104px;text-align:center}
+.durCustom span{color:var(--txt3);font-size:13px}
 .toggles{display:flex;gap:12px;flex-wrap:wrap}
-.tg{display:flex;align-items:center;gap:11px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);padding:12px 16px;border-radius:15px;font-weight:700;font-size:15px;cursor:pointer}
+.tg{display:flex;align-items:center;gap:12px;background:var(--raised);border:1px solid var(--line);padding:12px 16px;border-radius:var(--r-ctl);font-weight:500;font-size:14px;cursor:pointer}
 .tg input{display:none}
-.tg .sw{width:46px;height:26px;border-radius:999px;background:rgba(255,255,255,.15);position:relative;transition:.2s;flex:0 0 auto}
-.tg .sw::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s var(--ease)}
-.tg input:checked + .sw{background:linear-gradient(90deg,#0891b2,#22d3ee);box-shadow:0 0 12px rgba(34,211,238,.5)}
-.tg input:checked + .sw::after{left:23px}
+.tg .sw{width:40px;height:24px;border-radius:12px;background:#2a3140;position:relative;transition:background-color .15s var(--ease);flex:0 0 auto}
+.tg .sw::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#8b93a5;transition:transform .15s var(--ease),background-color .15s var(--ease)}
+.tg input:checked + .sw{background:rgba(76,141,255,.35)}
+.tg input:checked + .sw::after{transform:translateX(16px);background:var(--blue)}
 #btnStart{
-  min-height:74px;font-size:22px;border-radius:22px;letter-spacing:.06em;
-  background:linear-gradient(180deg,#34d399,#059669);color:#022c22;
-  box-shadow:0 14px 34px rgba(5,150,105,.45), inset 0 2px 0 rgba(255,255,255,.45);
+  min-height:56px;font-size:17px;font-weight:600;border-radius:var(--r-ctl);
+  background:var(--off);color:var(--on-off);border-color:transparent;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9), 0 2px 8px rgba(0,0,0,.4);
 }
-#btnStart:active{transform:scale(.98)}
+#btnStart:active{transform:scale(.99);background:#d8dce3}
 .setupFoot{display:flex;gap:12px}
-.setupFoot .btn{min-height:56px}
+.setupFoot .btn{min-height:44px}
+
+/* легенда спектра темпа */
+.spectrumLegend{
+  display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+  padding:12px 16px;border-radius:var(--r-ctl);
+  background:var(--card);border:1px solid var(--line);
+  font-size:12.5px;color:var(--txt3);
+}
+.spectrumLegend .sl{display:flex;align-items:center;gap:7px}
+.spectrumLegend .lamp.r{background:var(--red)}
+.spectrumLegend .lamp.a{background:var(--amber)}
+.spectrumLegend .lamp.g{background:var(--green)}
+.spectrumLegend .lamp.b{background:var(--blue)}
 
 /* ---------- пауза ---------- */
 #pauseOverlay{
   position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
-  background:rgba(6,9,14,.9);backdrop-filter:blur(10px);
+  background:rgba(7,8,13,.94);
 }
-#pauseOverlay .em{font-size:70px;animation:sway 2s ease-in-out infinite}
-@keyframes sway{50%{transform:rotate(-8deg)}}
-#pauseOverlay h2{font-size:44px;font-weight:900;letter-spacing:.18em;color:var(--amber)}
-#pauseTime{font-size:34px;font-weight:900;color:#fff}
-#btnResume{min-width:320px;min-height:70px;font-size:20px}
+#pauseOverlay h2{font-size:32px;font-weight:500;letter-spacing:.08em;color:var(--txt2)}
+#pauseTime{font-size:28px;font-weight:500;color:var(--txt)}
+#btnResume{min-width:300px;min-height:56px;font-size:16px}
 
 /* ---------- итоги ---------- */
-.sumWrap{max-width:1000px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
-.sumHero{text-align:center;padding:26px 18px 20px}
-.sumHero .em{font-size:74px;line-height:1;filter:drop-shadow(0 8px 24px rgba(0,0,0,.5))}
-.sumHero h2{font-size:31px;font-weight:900;margin-top:10px;letter-spacing:.04em}
-.sumHero p{color:var(--dim);margin-top:7px;font-size:15px}
-.sumPct{font-size:64px;font-weight:900;margin-top:12px;color:var(--cyan);text-shadow:0 0 40px rgba(34,211,238,.4)}
-.sumPct.win{color:var(--green);text-shadow:0 0 40px rgba(52,211,153,.45)}
+.sumWrap{max-width:1000px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.sumHero{text-align:center;padding:32px 24px 24px}
+.sumHero .badge{
+  display:inline-flex;align-items:center;gap:8px;
+  font-size:13px;font-weight:500;color:var(--txt2);
+  background:var(--raised);border:1px solid var(--line);
+  padding:6px 14px;border-radius:var(--r-tag);margin-bottom:16px;
+}
+.sumHero h2{font-size:28px;font-weight:500}
+.sumHero p{color:var(--txt3);margin-top:8px;font-size:14px}
+.sumPct{font-size:56px;font-weight:500;margin-top:16px;color:var(--txt);line-height:1}
+.sumPct.win{color:var(--green)}
 .sumPct.lose{color:var(--amber)}
-.sumGrid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(155px,1fr))}
-.sumCell{background:rgba(255,255,255,.045);border:1px solid var(--card-brd);border-radius:16px;padding:14px 12px;text-align:center}
-.sumCell .l{font-size:10.5px;letter-spacing:.11em;color:var(--dim);font-weight:800;text-transform:uppercase}
-.sumCell .v{font-size:27px;font-weight:900;margin-top:5px}
-.sumCell .v small{font-size:14px;color:var(--dim);font-weight:700}
-.sumBtns{display:flex;gap:11px;flex-wrap:wrap}
-.sumBtns .btn{flex:1;min-width:150px;min-height:56px}
+.sumCap{font-size:13px;color:var(--txt3);margin-top:8px}
+.sumGrid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.sumCell{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);padding:16px 12px;text-align:center}
+.sumCell .l{font-size:11.5px;color:var(--txt3)}
+.sumCell .v{font-size:24px;font-weight:500;margin-top:6px}
+.sumCell .v small{font-size:13px;color:var(--txt3);font-weight:400}
+.sumBtns{display:flex;gap:12px;flex-wrap:wrap}
+.sumBtns .btn{flex:1;min-width:150px;min-height:48px}
 
 /* ---------- история ---------- */
-.histWrap{max-width:1000px;margin:0 auto;display:flex;flex-direction:column;gap:13px}
-.histHead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.histHead h2{font-size:24px;font-weight:900;letter-spacing:.05em}
-.histTotals{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
-.histList{display:flex;flex-direction:column;gap:10px}
-.hRow{background:var(--card);border:1px solid var(--card-brd);border-radius:16px;padding:13px 16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-.hRow .date{min-width:150px}
-.hRow .date .d{font-weight:900;font-size:16px}
-.hRow .date .t{font-size:12px;color:var(--dim)}
+.histWrap{max-width:1000px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.histHead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.histHead h2{font-size:24px;font-weight:500}
+.histHead .acts{display:flex;gap:8px}
+.histTotals{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.histList{display:flex;flex-direction:column;gap:8px}
+.hRow{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);padding:16px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.hRow .date{min-width:148px}
+.hRow .date .d{font-weight:500;font-size:15px}
+.hRow .date .t{font-size:12px;color:var(--txt3)}
 .hRow .mini{flex:1;min-width:160px}
-.hRow .mini .bar2{height:9px;border-radius:99px;background:rgba(255,255,255,.09);overflow:hidden;position:relative}
-.hRow .mini .bar2 i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#0891b2,#22d3ee);border-radius:99px}
-.hRow .mini .cap{font-size:11.5px;color:var(--dim);margin-top:4px;display:flex;justify-content:space-between}
-.hRow .st{display:flex;gap:14px;text-align:center}
-.hRow .st .s .n{font-weight:900;font-size:17px}
-.hRow .st .s .k{font-size:10px;color:var(--dim);letter-spacing:.08em;text-transform:uppercase}
+.hRow .mini .bar2{height:6px;border-radius:var(--r-tag);background:var(--raised);overflow:hidden;position:relative}
+.hRow .mini .bar2 i{position:absolute;inset:0 auto 0 0;background:var(--txt2);border-radius:var(--r-tag)}
+.hRow .mini .cap{font-size:12px;color:var(--txt3);margin-top:6px;display:flex;justify-content:space-between;gap:8px}
+.hRow .mini .cap b{color:var(--txt2);font-weight:500}
+.hRow .st{display:flex;gap:20px;text-align:center;margin-left:auto}
+.hRow .st .s .n{font-weight:500;font-size:16px}
+.hRow .st .s .k{font-size:10.5px;color:var(--txt3)}
 .hRow .st .s.rec .n{color:var(--amber)}
-.empty{text-align:center;color:var(--dim);padding:36px 10px;font-size:15px}
-.empty .em{font-size:44px;display:block;margin-bottom:10px}
+.empty{text-align:center;color:var(--txt3);padding:40px 12px;font-size:14px}
 
 /* ---------- ящик настроек ---------- */
 #drawer{
-  position:fixed;top:0;right:0;bottom:0;width:min(420px,92vw);z-index:70;
-  background:#0d131b;border-left:1px solid var(--card-brd);
-  box-shadow:-24px 0 60px rgba(0,0,0,.6);
-  transform:translateX(105%);transition:transform .32s var(--ease);
+  position:fixed;top:0;right:0;bottom:0;width:min(400px,92vw);z-index:70;
+  background:var(--panel);border-left:1px solid var(--line);
+  transform:translateX(104%);transition:transform .28s var(--ease);
   display:flex;flex-direction:column;
 }
 #drawer.open{transform:translateX(0)}
-#drawer .dh{display:flex;align-items:center;justify-content:space-between;padding:16px 18px;border-bottom:1px solid var(--card-brd)}
-#drawer .dh h2{font-size:17px;font-weight:900;letter-spacing:.08em}
-#drawer .db{padding:16px 18px;overflow-y:auto;display:flex;flex-direction:column;gap:15px}
-.note{font-size:12.5px;color:var(--dim);background:rgba(255,255,255,.04);border:1px dashed rgba(255,255,255,.14);border-radius:12px;padding:10px 12px;line-height:1.5}
+#drawer .dh{display:flex;align-items:center;justify-content:space-between;padding:16px 24px;border-bottom:1px solid var(--line)}
+#drawer .dh h2{font-size:16px;font-weight:600}
+#drawer .db{padding:24px;overflow-y:auto;display:flex;flex-direction:column;gap:16px}
+.note{font-size:12.5px;color:var(--txt3);background:var(--card);border:1px solid var(--line);border-radius:var(--r-ctl);padding:12px;line-height:1.5}
 
 /* ---------- модалка / тосты / эффекты ---------- */
-#modal{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;background:rgba(4,6,10,.75);backdrop-filter:blur(6px);padding:20px}
-#modal .box{width:min(460px,100%);background:#10161f;border:1px solid var(--card-brd);border-radius:24px;padding:26px 24px;box-shadow:0 30px 80px rgba(0,0,0,.6);text-align:center;animation:pop .28s var(--ease)}
-@keyframes pop{from{transform:scale(.86);opacity:0}to{transform:scale(1);opacity:1}}
-#modal h3{font-size:21px;font-weight:900}
-#modal p{color:var(--dim);margin-top:10px;font-size:15px;line-height:1.55}
-#modal .mb{display:flex;gap:11px;margin-top:20px}
-#modal .mb .btn{min-height:52px}
-#toasts{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:95;display:flex;flex-direction:column;gap:9px;align-items:center;pointer-events:none}
+#modal{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;background:rgba(7,8,13,.8);padding:20px}
+#modal .box{width:min(440px,100%);background:var(--card);border:1px solid var(--line2);border-radius:16px;padding:24px;text-align:center;animation:pop .22s var(--ease)}
+@keyframes pop{from{transform:scale(.96);opacity:0}to{transform:scale(1);opacity:1}}
+#modal h3{font-size:18px;font-weight:600}
+#modal p{color:var(--txt2);margin-top:10px;font-size:14px;line-height:1.55}
+#modal .mb{display:flex;gap:12px;margin-top:24px}
+#modal .mb .btn{min-height:44px}
+#toasts{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:95;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
 .toast{
-  background:rgba(16,22,31,.95);border:1px solid var(--card-brd);border-radius:999px;
-  padding:12px 22px;font-weight:800;font-size:15px;box-shadow:0 14px 40px rgba(0,0,0,.5);
-  animation:toastIn .3s var(--ease);white-space:nowrap;max-width:92vw;text-align:center;
+  background:#1a1e28;border:1px solid var(--line2);border-radius:var(--r-ctl);
+  padding:12px 20px;font-weight:500;font-size:14px;color:var(--txt);
+  animation:toastIn .24s var(--ease);white-space:nowrap;max-width:92vw;text-align:center;
 }
-.toast.gold{border-color:rgba(251,191,36,.6);color:#fde68a;box-shadow:0 0 26px rgba(251,191,36,.3)}
-.toast.red{border-color:rgba(248,113,113,.6);color:#fecaca}
-.toast.cyan{border-color:rgba(34,211,238,.6);color:#a5f3fc}
-@keyframes toastIn{from{opacity:0;transform:translateY(16px) scale(.9)}to{opacity:1;transform:none}}
+.toast.gold{border-color:rgba(221,155,58,.5);color:#ecc893}
+.toast.red{border-color:rgba(229,72,77,.5);color:#f2b8ba}
+.toast.blue{border-color:rgba(76,141,255,.5);color:#b7ccff}
+@keyframes toastIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 #fx{position:fixed;inset:0;z-index:80;pointer-events:none}
-#flash{position:fixed;inset:0;z-index:75;pointer-events:none;background:#fff;opacity:0}
-#flash.go{animation:flash .35s ease-out}
-@keyframes flash{from{opacity:.28}to{opacity:0}}
-#flash.goRed{background:#ef4444;animation:flash .4s ease-out}
-::-webkit-scrollbar{width:9px;height:9px}
-::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16);border-radius:9px}
+#flash{position:fixed;inset:0;z-index:75;pointer-events:none;background:var(--red);opacity:0}
+#flash.go{animation:flash .4s ease-out}
+@keyframes flash{from{opacity:.16}to{opacity:0}}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-thumb{background:#262c3a;border-radius:8px}
 ::-webkit-scrollbar-track{background:transparent}
 </style>
 </head>
@@ -407,35 +446,43 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padd
 
   <header>
     <div class="brand">
-      <div class="logo">⚒️</div>
+      <div class="mark" aria-hidden="true">
+        <!-- знак пресса: ползунок и штамповочная плита -->
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3v6"/><path d="M8.5 7.5 12 11l3.5-3.5"/><rect x="5" y="12" width="14" height="4" rx="1"/><path d="M4 20h16"/>
+        </svg>
+      </div>
       <div>
-        <h1>ШТАМП-КОНТРОЛЬ</h1>
+        <h1>Штамп-Контроль</h1>
         <div class="sub" id="opNameHeader">Учёт штамповки за смену</div>
       </div>
     </div>
-    <div id="statusChip">СМЕНА НЕ НАЧАТА</div>
+    <div id="statusChip"><span class="lamp"></span><span id="statusChipTxt">Смена не начата</span></div>
     <div class="topClock">
       <div class="t1 num" id="topTime">00:00</div>
-      <div class="t2" id="topTimeLbl">ВРЕМЯ СМЕНЫ</div>
+      <div class="t2" id="topTimeLbl">Время смены</div>
     </div>
-    <button class="iconBtn" id="btnGear" title="Настройки">⚙️</button>
+    <button class="iconBtn" id="btnGear" title="Настройки" aria-label="Настройки">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h0a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55h0a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v0a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/>
+      </svg>
+    </button>
   </header>
 
   <main>
     <!-- ================= НАСТРОЙКА СМЕНЫ ================= -->
     <section class="view setupWrap" id="viewSetup">
       <div class="setupHead">
-        <div class="em">🏭</div>
-        <h2>НАСТРОЙКА СМЕНЫ</h2>
-        <p>Задай норму и длительность — приложение само посчитает, успеваешь ты или нет.</p>
+        <h2>Настройка смены</h2>
+        <p>Задай длительность и норму. Приложение считает такт, темп и показывает, успеваешь ли ты к концу смены.</p>
       </div>
 
       <div class="card">
-        <h3><span class="ic">📋</span> Параметры</h3>
+        <h3>Параметры</h3>
         <div class="formGrid">
           <div class="field full">
-            <label>Операция / деталь</label>
-            <input type="text" id="inOpName" maxlength="60" placeholder="Например: штамп М-12, левое крыло">
+            <label>Операция или деталь</label>
+            <input type="text" id="inOpName" maxlength="60" placeholder="Штамп М-12, левое крыло">
           </div>
           <div class="field full">
             <label>Длительность смены</label>
@@ -453,7 +500,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padd
           <div class="field">
             <label>План на смену, шт</label>
             <input type="number" id="inPlan" min="1" max="999999" value="600">
-            <div class="hint" id="planHint">Сколько деталей нужно сделать за смену</div>
+            <div class="hint">Сколько деталей нужно сделать за смену</div>
           </div>
           <div class="field">
             <label>Темп, шт/час</label>
@@ -467,45 +514,52 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padd
           <div class="field">
             <label>Порог простоя, сек</label>
             <input type="number" id="inIdleSec" min="10" max="3600" value="90">
-            <div class="hint">Если дольше нет штампа — поймём простой</div>
+            <div class="hint">Если дольше нет штампа — считаем простой</div>
           </div>
         </div>
       </div>
 
       <div class="card">
-        <h3><span class="ic">🔔</span> Отклик</h3>
+        <h3>Отклик</h3>
         <div class="toggles">
           <label class="tg"><input type="checkbox" id="tgSound" checked><span class="sw"></span> Звук при штампе</label>
           <label class="tg"><input type="checkbox" id="tgHaptic" checked><span class="sw"></span> Вибро-отклик</label>
         </div>
       </div>
 
-      <button id="btnStart" class="btn">▶&nbsp; НАЧАТЬ СМЕНУ</button>
+      <div class="spectrumLegend" title="Шкала темпа смены">
+        <span class="sl"><span class="lamp r"></span> отстаёшь</span>
+        <span class="sl"><span class="lamp a"></span> ниже темпа</span>
+        <span class="sl"><span class="lamp g"></span> в темпе</span>
+        <span class="sl"><span class="lamp b"></span> перегоняешь</span>
+      </div>
+
+      <button id="btnStart" class="btn">Начать смену</button>
 
       <div class="setupFoot">
-        <button class="btn ghost" id="btnHistoryFromSetup">📚 История смен</button>
-        <button class="btn ghost" id="btnAbout">💡 Как это работает</button>
+        <button class="btn ghost" id="btnHistoryFromSetup">История смен</button>
+        <button class="btn ghost" id="btnAbout">Как это работает</button>
       </div>
     </section>
 
     <!-- ================= ЭКРАН СМЕНЫ ================= -->
     <section class="view hidden" id="viewShift">
-      <div id="idleBanner" class="hidden">⏱ ПРОСТОЙ <span class="num" id="idleTime">00:00</span> — пора штамповать!</div>
+      <div id="idleBanner" class="hidden">Простой <span class="num" id="idleTime">00:00</span> — нет штампов</div>
 
       <div class="shiftGrid">
 
         <!-- ШТАМП -->
         <div class="card z-stamp">
-          <button id="btnStamp">ШТАМП<span class="cap">+1 ДЕТАЛЬ</span></button>
-          <div class="stampHint">Каждое нажатие = <b>1 готовая деталь</b><br>Пробел — тоже штамп</div>
+          <button id="btnStamp">Штамп<span class="cap">+1 деталь</span></button>
+          <div class="stampHint">Каждое нажатие — <b>1 готовая деталь</b><br>Пробел — тоже штамп</div>
           <div class="rowBtns">
-            <button class="btn ghost" id="btnUndo" title="Отменить последнее действие">↩️ Отменить</button>
+            <button class="btn ghost" id="btnUndo">Отменить последнее</button>
           </div>
         </div>
 
         <!-- ПРОГРЕСС -->
         <div class="card z-progress">
-          <h3><span class="ic">🎯</span> Выполнение плана</h3>
+          <h3>Выполнение плана</h3>
           <div class="progressTop">
             <span id="goodCount" class="num">0</span>
             <span class="planOf">/ <span id="planCount" class="num">600</span> шт</span>
@@ -516,68 +570,68 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padd
             <div id="normMarker"></div>
           </div>
           <div class="progressFoot">
-            <span id="paceBadge" class="ahead">В ТЕМПЕ</span>
-            <span>Осталось: <b id="leftCount" style="color:var(--txt)">600</b> шт</span>
-            <span>Прогресс по времени: <b id="timePct" style="color:var(--txt)">0%</b></span>
+            <span id="paceBadge">В темпе</span>
+            <span>Осталось: <b id="leftCount" class="num">600</b> шт</span>
+            <span>По времени: <b id="timePct" class="num">0%</b></span>
           </div>
         </div>
 
         <!-- ПРОГНОЗ -->
         <div class="card z-forecast">
-          <h3><span class="ic">🔮</span> Успеваю ли я?</h3>
-          <div class="forecastBadge ok" id="forecastBadge">✅ УСПЕВАЮ</div>
+          <h3>Успеваю ли я</h3>
+          <div class="forecastBadge ok" id="forecastBadge">Успеваю</div>
           <div class="fRow"><span>Прогноз к концу</span><span class="v num" id="forecastVal">0 шт</span></div>
-          <div class="fRow"><span>Нужный темп</span><span class="v cyan num" id="needRate">0 шт/ч</span></div>
+          <div class="fRow"><span>Нужный темп</span><span class="v num" id="needRate">0 шт/ч</span></div>
           <div class="fRow"><span>Текущий темп</span><span class="v num" id="curRate">0 шт/ч</span></div>
           <div class="fRow"><span>План закончу</span><span class="v green num" id="etaTime">—</span></div>
         </div>
 
         <!-- ВРЕМЯ -->
         <div class="card z-time">
-          <h3><span class="ic">⏳</span> Время смены</h3>
+          <h3>Время смены</h3>
           <div class="timeLbl">Осталось</div>
           <div class="timeBig num" id="timeLeft">08:00:00</div>
           <div class="timeSub">
             <span>Прошло <b class="num" id="timeElapsed">00:00</b></span>
             <span>Дедлайн <b class="num" id="deadlineTime">16:00</b></span>
           </div>
-          <div id="overtimeBox" class="hidden">🔥 ПЕРЕРАБОТКА <span class="num" id="overtimeVal">00:00</span></div>
+          <div id="overtimeBox" class="hidden">Переработка <span class="num" id="overtimeVal">00:00</span></div>
         </div>
 
-        <!-- ЦИКЛ -->
+        <!-- ТАКТ -->
         <div class="card z-cycle">
-          <h3><span class="ic">⚙️</span> Такт (цикл)</h3>
+          <h3>Такт</h3>
           <div class="cycRow">
             <div class="cyc"><div class="l">Последний</div><div class="v num" id="cycLast">—</div><div class="u">сек</div></div>
             <div class="cyc"><div class="l">Средний</div><div class="v num" id="cycAvg">—</div><div class="u">сек</div></div>
             <div class="cyc best"><div class="l">Лучший</div><div class="v num" id="cycBest">—</div><div class="u">сек</div></div>
           </div>
-          <canvas id="spark" width="600" height="148"></canvas>
+          <canvas id="spark" width="600" height="144"></canvas>
           <div class="sparkCap"><span>последние такты</span><span id="sparkInfo">&nbsp;</span></div>
         </div>
 
         <!-- БРАК -->
         <div class="card z-defect">
-          <h3><span class="ic">⚠️</span> Контроль качества</h3>
+          <h3>Контроль качества</h3>
           <div class="defTop">
             <div>
               <div id="badPct" class="num">0%</div>
-              <span id="badState" class="ok">НОРМА</span>
+              <span id="badState" class="ok">Норма</span>
             </div>
             <div class="defMeta">
               Брак: <b id="badCount" class="num">0</b> шт<br>
               Всего: <b id="totalCount" class="num">0</b> шт<br>
-              Лимит: <b id="defLimitTxt">2.0%</b>
+              Лимит: <b id="defLimitTxt">2,0%</b>
             </div>
           </div>
-          <div style="flex:1"></div>
-          <button id="btnDefect">⛔ БРАК +1</button>
+          <div style="flex:1;min-height:8px"></div>
+          <button id="btnDefect">Брак</button>
         </div>
       </div>
 
       <div class="bottomBar">
-        <button class="btn ghost" id="btnPause">⏸ ПЕРЕРЫВ</button>
-        <button class="btn danger" id="btnFinish">🏁 ЗАВЕРШИТЬ СМЕНУ</button>
+        <button class="btn ghost" id="btnPause">Перерыв</button>
+        <button class="btn danger" id="btnFinish">Завершить смену</button>
       </div>
     </section>
 
@@ -585,18 +639,18 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padd
     <section class="view hidden" id="viewSummary">
       <div class="sumWrap">
         <div class="card sumHero">
-          <div class="em" id="sumEmoji">🏆</div>
-          <h2 id="sumTitle">СМЕНА ЗАВЕРШЕНА</h2>
-          <p id="sumSub">Отличная работа!</p>
-          <div class="sumPct num" id="sumPct">100%</div>
-          <p style="font-size:13px">выполнение плана</p>
+          <div class="badge" id="sumBadge"><span class="lamp"></span><span id="sumBadgeTxt">Смена завершена</span></div>
+          <h2 id="sumTitle">Итоги смены</h2>
+          <p id="sumSub">—</p>
+          <div class="sumPct num" id="sumPct">0%</div>
+          <div class="sumCap">выполнение плана</div>
         </div>
         <div class="sumGrid" id="sumGrid"></div>
         <div class="sumBtns">
-          <button class="btn primary" id="btnNewShift">▶ НОВАЯ СМЕНА</button>
-          <button class="btn cyan" id="btnCsv">⬇ Экспорт CSV</button>
-          <button class="btn ghost" id="btnCopy">📋 Копировать отчёт</button>
-          <button class="btn ghost" id="btnHistoryFromSum">📚 История</button>
+          <button class="btn primary" id="btnNewShift">Новая смена</button>
+          <button class="btn" id="btnCsv">Экспорт CSV</button>
+          <button class="btn ghost" id="btnCopy">Копировать отчёт</button>
+          <button class="btn ghost" id="btnHistoryFromSum">История</button>
         </div>
       </div>
     </section>
@@ -605,10 +659,10 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padd
     <section class="view hidden" id="viewHistory">
       <div class="histWrap">
         <div class="histHead">
-          <h2>📚 История смен</h2>
-          <div style="display:flex;gap:10px">
-            <button class="btn ghost" id="btnClearHistory" style="min-height:44px;padding:10px 16px">🗑 Очистить</button>
-            <button class="btn ghost" id="btnHistBack" style="min-height:44px;padding:10px 16px">← Назад</button>
+          <h2>История смен</h2>
+          <div class="acts">
+            <button class="btn ghost" id="btnClearHistory">Очистить</button>
+            <button class="btn ghost" id="btnHistBack">Назад</button>
           </div>
         </div>
         <div class="histTotals" id="histTotals"></div>
@@ -620,20 +674,21 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padd
 
 <!-- ================= ПАУЗА ================= -->
 <div id="pauseOverlay" class="hidden">
-  <div class="em">☕</div>
-  <h2>ПЕРЕРЫВ</h2>
+  <h2>Перерыв</h2>
   <div class="num" id="pauseTime">00:00</div>
-  <button class="btn primary" id="btnResume">▶ ПРОДОЛЖИТЬ СМЕНУ</button>
+  <button class="btn primary" id="btnResume">Продолжить смену</button>
 </div>
 
 <!-- ================= ЯЩИК НАСТРОЕК ================= -->
 <div id="drawer">
   <div class="dh">
-    <h2>⚙️ НАСТРОЙКИ</h2>
-    <button class="iconBtn" id="drawerClose">✕</button>
+    <h2>Настройки</h2>
+    <button class="iconBtn" id="drawerClose" aria-label="Закрыть">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
   </div>
   <div class="db">
-    <div class="note" id="drawerNote">Смена идёт — длительность и план заблокированы. Остальное можно менять.</div>
+    <div class="note" id="drawerNote">Длительность и план действуют на следующую смену</div>
     <div class="field">
       <label>Звук</label>
       <div class="toggles"><label class="tg"><input type="checkbox" id="dSound"><span class="sw"></span> Звук при штампе</label></div>
@@ -651,7 +706,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padd
       <input type="number" id="dIdleSec" min="10" max="3600">
     </div>
     <div class="field">
-      <label>Операция / деталь</label>
+      <label>Операция или деталь</label>
       <input type="text" id="dOpName" maxlength="60">
     </div>
     <div class="field">
@@ -659,7 +714,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padd
       <input type="text" id="dDur" readonly>
       <div class="hint" id="dPlanTxt">—</div>
     </div>
-    <button class="btn ghost" id="btnResetData" style="color:var(--red)">🗑 Сбросить все данные</button>
+    <button class="btn danger" id="btnResetData">Сбросить все данные</button>
   </div>
 </div>
 
@@ -683,7 +738,9 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padd
 'use strict';
 /* ================================================================
    ШТАМП-КОНТРОЛЬ — логика операторской смены.
-   Всё хранится в localStorage, работает полностью офлайн.
+   Спектр темпа: red — отстаёшь, amber — ниже темпа,
+   green — в темпе, blue — перегоняешь.
+   Всё хранится в localStorage, работает офлайн.
    ================================================================ */
 
 /* ---------------- хранилище ---------------- */
@@ -726,11 +783,24 @@ function fmtDur(ms){
   const p = x => String(x).padStart(2,'0');
   return h>0 ? h+':'+p(m)+':'+p(ss) : p(m)+':'+p(ss);
 }
-function fmtHMS(ms){ return fmtDur(ms); }
 function fmtSec(ms){ return (ms/1000).toFixed(1).replace('.',','); }
 function fmtClock(ts){ const d=new Date(ts); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
 function fmtDate(ts){ const d=new Date(ts); return d.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric'}); }
-function fmtDateTime(ts){ const d=new Date(ts); return d.toLocaleDateString('ru-RU',{day:'2-digit',month:'short'})+' '+fmtClock(ts); }
+
+/* ---------------- спектр темпа ---------------- */
+/* Сравнивает выполненный процент плана с процентом прошедшего времени. */
+function paceState(elapsedMs, durMs, good, plan){
+  const timePct = clamp(durMs>0 ? elapsedMs/durMs*100 : 0, 0, 100);
+  const actPct = plan>0 ? good/plan*100 : 0;
+  const diff = actPct - timePct;
+  if(plan>0 && good>=plan) return {key:'green', diff, label:'План выполнен', pct:actPct};
+  if(diff < -8)  return {key:'red',   diff, label:'Отстаёшь',   pct:actPct};
+  if(diff < -3)  return {key:'amber', diff, label:'Ниже темпа', pct:actPct};
+  if(diff <= 8)  return {key:'green', diff, label:'В темпе',     pct:actPct};
+  return {key:'blue', diff, label:'Перегоняешь', pct:actPct};
+}
+const PACE_RGB = {red:'229,72,77', amber:'221,155,58', green:'76,195,138', blue:'76,141,255'};
+function paceSign(diff){ return (diff>=0?'+':'−') + Math.abs(Math.round(diff)) + '%'; }
 
 /* ---------------- звук и вибро ---------------- */
 let AC = null;
@@ -748,17 +818,17 @@ function beep(freq, dur, type, vol, when){
   const o = ctx.createOscillator(), g = ctx.createGain();
   o.type = type||'square'; o.frequency.setValueAtTime(freq, t0);
   g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(vol||0.16, t0+0.008);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0+(dur||0.07));
+  g.gain.exponentialRampToValueAtTime(vol||0.14, t0+0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0+(dur||0.06));
   o.connect(g); g.connect(ctx.destination);
-  o.start(t0); o.stop(t0+(dur||0.07)+0.03);
+  o.start(t0); o.stop(t0+(dur||0.06)+0.03);
 }
-const sStamp = ()=>{ beep(1150,0.055,'square',0.14); beep(1720,0.04,'sine',0.08,0.015); };
-const sBad   = ()=>{ beep(190,0.22,'sawtooth',0.2); beep(140,0.26,'sawtooth',0.16,0.04); };
-const sUndo  = ()=>{ beep(680,0.06,'triangle',0.12); beep(430,0.08,'triangle',0.1,0.05); };
-const sWarn  = ()=>{ beep(520,0.1,'square',0.13); beep(520,0.1,'square',0.13,0.17); };
-const sWin   = ()=>{ [523,659,784,1047,1318].forEach((f,i)=>beep(f,0.14,'triangle',0.15,i*0.11)); };
-const sClick = ()=>{ beep(880,0.04,'sine',0.1); };
+const sStamp = ()=>{ beep(1150,0.055,'square',0.13); beep(1720,0.04,'sine',0.07,0.015); };
+const sBad   = ()=>{ beep(190,0.22,'sawtooth',0.18); beep(140,0.26,'sawtooth',0.14,0.04); };
+const sUndo  = ()=>{ beep(680,0.06,'triangle',0.11); beep(430,0.08,'triangle',0.09,0.05); };
+const sWarn  = ()=>{ beep(440,0.1,'square',0.12); beep(440,0.1,'square',0.12,0.16); };
+const sWin   = ()=>{ [523,659,784,1047].forEach((f,i)=>beep(f,0.13,'triangle',0.13,i*0.1)); };
+const sClick = ()=>{ beep(880,0.04,'sine',0.09); };
 function vibrate(ms){ if(st.settings.haptic && navigator.vibrate){ try{ navigator.vibrate(ms); }catch(e){} } }
 
 /* ---------------- тосты ---------------- */
@@ -767,7 +837,7 @@ function toast(msg, cls, ms){
   el.className = 'toast ' + (cls||'');
   el.textContent = msg;
   $('toasts').appendChild(el);
-  setTimeout(()=>{ el.style.transition='opacity .3s, transform .3s'; el.style.opacity='0'; el.style.transform='translateY(10px)'; setTimeout(()=>el.remove(),320); }, ms||2200);
+  setTimeout(()=>{ el.style.transition='opacity .3s, transform .3s'; el.style.opacity='0'; el.style.transform='translateY(8px)'; setTimeout(()=>el.remove(),320); }, ms||2400);
 }
 
 /* ---------------- модалка ---------------- */
@@ -783,17 +853,18 @@ function confirmDlg(title, text, okLabel){
   });
 }
 
-/* ---------------- конфетти ---------------- */
+/* ---------------- конфетти (после выполнения плана) ---------------- */
 const fx = $('fx'), fxc = fx.getContext('2d');
 let parts = [], fxRAF = 0;
 function fitFx(){ fx.width = innerWidth*devicePixelRatio; fx.height = innerHeight*devicePixelRatio; fxc.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0); }
 addEventListener('resize', fitFx); fitFx();
 function confetti(n){
-  const colors=['#22d3ee','#34d399','#fbbf24','#a78bfa','#f87171','#ffffff'];
-  for(let i=0;i<(n||140);i++){
-    parts.push({x:innerWidth*(0.2+Math.random()*0.6), y:-20-Math.random()*120,
-      vx:(Math.random()-.5)*5.5, vy:2.5+Math.random()*4.5,
-      s:6+Math.random()*8, r:Math.random()*Math.PI, vr:(Math.random()-.5)*.3,
+  /* цвета только из палитры: зелёный, синий, янтарный, светлый */
+  const colors=['#4cc38a','#4c8dff','#dd9b3a','#eef0f5'];
+  for(let i=0;i<(n||120);i++){
+    parts.push({x:innerWidth*(0.25+Math.random()*0.5), y:-16-Math.random()*100,
+      vx:(Math.random()-.5)*5, vy:2.5+Math.random()*4,
+      s:6+Math.random()*7, r:Math.random()*Math.PI, vr:(Math.random()-.5)*.28,
       c:colors[(Math.random()*colors.length)|0], life:1});
   }
   if(!fxRAF) fxRAF = requestAnimationFrame(fxLoop);
@@ -811,10 +882,10 @@ function fxLoop(){
   if(parts.length) fxRAF = requestAnimationFrame(fxLoop);
   else { fxRAF=0; fxc.clearRect(0,0,innerWidth,innerHeight); }
 }
-function flash(red){
+function flashRed(){
   const f = $('flash');
   f.className=''; void f.offsetWidth;
-  f.className = red ? 'goRed' : 'go';
+  f.className = 'go';
 }
 
 /* ================================================================
@@ -824,10 +895,11 @@ function newShift(){
   const now = Date.now();
   return {
     startedAt: now, pauseStart:null, pausedAccum:0,
-    actions:[],            /* {k:'g'|'b', ts} */
-    lastStampAt: now,      /* для учёта простоя */
+    actions:[],
+    lastStampAt: now,
     idleMs: 0, lastTickAt: now,
     planHit:false, finishedAt:null,
+    lastPaceKey:null,
     opName: st.settings.opName,
     plan: st.settings.plan,
     durMin: st.settings.durMin
@@ -844,7 +916,6 @@ function goodCount(s){ let n=0; for(const a of s.actions) if(a.k==='g') n++; ret
 function badCount(s){ let n=0; for(const a of s.actions) if(a.k==='b') n++; return n; }
 function isPaused(s){ return !!s.pauseStart; }
 
-/* циклы: разница между соседними штампами, «простой»-гапы не считаем тактом */
 function cycles(s){
   const out=[], cap = st.settings.idleSec*1000;
   let prev=null;
@@ -870,22 +941,34 @@ function idleTotal(s, now){
 /* ================================================================
    РЕНДЕР
    ================================================================ */
-let lastRender = 0;
 function showView(name){
   for(const v of ['viewSetup','viewShift','viewSummary','viewHistory'])
     $(v).classList.toggle('hidden', v!=='view'+name[0].toUpperCase()+name.slice(1));
   $('btnGear').style.display = (name==='history') ? 'none' : '';
-  window.scrollTo(0,0);
   const m = document.querySelector('main'); if(m) m.scrollTop = 0;
 }
 
-function renderHeader(){
+function currentPace(now){
+  const s = S(); if(!s) return null;
+  return paceState(wallElapsed(s, now), s.durMin*60000, goodCount(s), s.plan);
+}
+
+function renderHeader(now){
   const s = S();
   $('opNameHeader').textContent = s ? s.opName : st.settings.opName;
-  const chip = $('statusChip');
-  if(!s){ chip.textContent='СМЕНА НЕ НАЧАТА'; chip.className=''; }
-  else if(isPaused(s)){ chip.textContent='⏸ ПЕРЕРЫВ'; chip.className='paused'; }
-  else { chip.textContent='● СМЕНА ИДЁТ'; chip.className='on'; }
+  const chip = $('statusChip'), txt = $('statusChipTxt');
+  chip.className = '';
+  if(!s){
+    txt.textContent = 'Смена не начата';
+  } else if(isPaused(s)){
+    chip.classList.add('s-amber'); txt.textContent = 'Перерыв';
+  } else {
+    const p = currentPace(now);
+    if(p){
+      chip.classList.add('s-'+p.key);
+      txt.textContent = p.key==='red' ? 'Отстаёшь — смена идёт' : p.label;
+    }
+  }
 }
 
 function renderSetup(){
@@ -912,30 +995,30 @@ function drawSpark(){
   const cs = cycles(s).slice(-30);
   $('sparkInfo').textContent = cs.length>1 ? ('средний за окно '+fmtSec(cs.reduce((a,b)=>a+b,0)/cs.length)+' c') : '\u00A0';
   if(cs.length<2){
-    ctx.fillStyle='rgba(139,152,171,.7)'; ctx.font='500 26px system-ui'; ctx.textAlign='center';
-    ctx.fillText('нужно 2+ штампа, чтобы построить график', W/2, H/2+9);
+    ctx.fillStyle='#7a8296'; ctx.font='400 15px system-ui'; ctx.textAlign='center';
+    ctx.fillText('график такта появится после двух штампов', W/2, H/2+5);
     return;
   }
-  const mn = Math.min(...cs)*0.9, mx = Math.max(...cs)*1.08, span = Math.max(1, mx-mn);
+  const mn = Math.min(...cs)*0.92, mx = Math.max(...cs)*1.06, span = Math.max(1, mx-mn);
   const bw = W/cs.length;
+  const best = Math.min(...cs);
+  /* muted grid */
+  ctx.strokeStyle='rgba(238,240,245,.06)'; ctx.lineWidth=1;
+  for(let gy=0; gy<H; gy+=36){ ctx.beginPath(); ctx.moveTo(0,gy+.5); ctx.lineTo(W,gy+.5); ctx.stroke(); }
   for(let i=0;i<cs.length;i++){
     const v = cs[i];
-    const norm = 1-(v-mn)/span;               /* быстрее = выше */
-    const h = 16 + norm*(H-30);
-    const x = i*bw+2, y = H-h-6;
-    const best = (v===Math.min(...cs));
-    const g = ctx.createLinearGradient(0,y,0,H);
-    if(best){ g.addColorStop(0,'#fbbf24'); g.addColorStop(1,'rgba(251,191,36,.15)'); }
-    else { g.addColorStop(0,'#22d3ee'); g.addColorStop(1,'rgba(34,211,238,.12)'); }
-    ctx.fillStyle = g;
-    roundRect(ctx, x, y, Math.max(4,bw-5), h, 5); ctx.fill();
-    if(best){
-      ctx.fillStyle='#fde68a'; ctx.font='800 17px system-ui'; ctx.textAlign='center';
-      ctx.fillText('★', x+(bw-5)/2, y-5);
+    const norm = 1-(v-mn)/span;
+    const h = 14 + norm*(H-34);
+    const x = i*bw+2, y = H-h-8;
+    /* нейтральные ступени, быстрый такт — светлее */
+    const isBest = v===best;
+    ctx.fillStyle = isBest ? '#eef0f5' : 'rgba(122,130,150,.55)';
+    roundRect(ctx, x, y, Math.max(4,bw-5), h, 3); ctx.fill();
+    if(isBest){
+      ctx.fillStyle='#a3a9b8'; ctx.font='500 11px system-ui'; ctx.textAlign='center';
+      ctx.fillText('рекорд', x+(bw-5)/2, y-4);
     }
   }
-  ctx.strokeStyle='rgba(255,255,255,.12)'; ctx.lineWidth=2;
-  ctx.beginPath(); ctx.moveTo(0,H-4); ctx.lineTo(W,H-4); ctx.stroke();
 }
 function roundRect(ctx,x,y,w,h,r){
   ctx.beginPath();
@@ -946,32 +1029,42 @@ function roundRect(ctx,x,y,w,h,r){
 function renderShift(now){
   const s = S(); if(!s) return;
   now = now || Date.now();
-  const paused = isPaused(s);
   const good = goodCount(s), bad = badCount(s), total = good+bad;
   const plan = s.plan;
   const el = wallElapsed(s, now);
   const durMs = s.durMin*60000;
 
+  /* --- спектр темпа --- */
+  const pace = paceState(el, durMs, good, plan);
+  document.documentElement.style.setProperty('--pace', 'rgb('+PACE_RGB[pace.key]+')');
+
+  /* предупреждение при переходе в красный */
+  if(!isPaused(s) && s.lastPaceKey && s.lastPaceKey!=='red' && pace.key==='red'){
+    toast('Темп ниже нормы: '+paceSign(pace.diff)+' к плану', 'red', 3200);
+    sWarn(); vibrate([40,60,40]);
+  }
+  s.lastPaceKey = pace.key;
+
   /* --- прогресс --- */
   const gc = $('goodCount');
   if(gc.textContent !== fmtInt(good)) { gc.textContent = fmtInt(good); gc.classList.remove('bump'); void gc.offsetWidth; gc.classList.add('bump'); }
   $('planCount').textContent = fmtInt(plan);
-  const pct = plan>0 ? good/plan*100 : 0;
+  const pct = pace.pct;
   $('pctText').textContent = (Math.round(pct*10)/10).toString().replace('.',',')+'%';
-  const fill = $('progressFill');
-  fill.style.width = clamp(pct,0,100)+'%';
-  fill.classList.toggle('over', pct>=100);
+  $('progressFill').style.transform = 'scaleX(' + clamp(pct,0,100)/100 + ')';
   const timePct = clamp(el/durMs*100, 0, 100);
-  $('normMarker').style.left = timePct+'%';
+  const barEl = document.querySelector('.z-progress .bar');
+  if(barEl) $('normMarker').style.transform = 'translateX(' + Math.round(barEl.offsetWidth * timePct/100) + 'px)';
   $('timePct').textContent = Math.round(timePct)+'%';
   $('leftCount').textContent = fmtInt(Math.max(0, plan-good));
 
-  const diff = pct - timePct;
   const badge = $('paceBadge');
-  if(good>=plan){ badge.textContent='🎉 ПЛАН ВЫПОЛНЕН'; badge.className='ahead2'; }
-  else if(diff >= 3){ badge.textContent='ОПЕРЕЖЕНИЕ +'+Math.round(diff)+'%'; badge.className='ahead2'; }
-  else if(diff >= -2){ badge.textContent='В ТЕМПЕ ✓'; badge.className='ahead'; }
-  else { badge.textContent='ОТСТАВАНИЕ '+Math.round(diff)+'%'; badge.className='behind'; }
+  badge.className = 'p-'+pace.key;
+  if(good>=plan) badge.textContent = 'План выполнен';
+  else if(pace.key==='red') badge.textContent = 'Отстаёшь ' + paceSign(pace.diff);
+  else if(pace.key==='amber') badge.textContent = 'Ниже темпа ' + paceSign(pace.diff);
+  else if(pace.key==='blue') badge.textContent = 'Перегоняешь ' + paceSign(pace.diff);
+  else badge.textContent = 'В темпе ' + paceSign(pace.diff);
 
   /* --- прогноз --- */
   const elapsedH = Math.max(el, 1000)/3600000;
@@ -980,27 +1073,27 @@ function renderShift(now){
   const ok = projection >= plan || good>=plan;
   const fb = $('forecastBadge');
   fb.className = 'forecastBadge '+(ok?'ok':'no');
-  fb.textContent = ok ? '✅ УСПЕВАЮ' : '⛔ НЕ УСПЕВАЮ';
+  fb.textContent = ok ? 'Успеваю' : 'Не успеваю';
   $('forecastVal').textContent = fmtInt(projection)+' шт';
   const remainH = Math.max(0, (durMs-el)/3600000);
   const need = remainH>0 && good<plan ? Math.ceil((plan-good)/remainH) : 0;
   $('needRate').textContent = (good>=plan ? '—' : fmtInt(need)+' шт/ч');
   $('curRate').textContent = fmtInt(rate)+' шт/ч';
-  let eta = '—';
-  if(good>=plan) eta='✅ выполнен';
+  let eta = '—', etaCls = 'green';
+  if(good>=plan) eta='выполнен';
   else if(rate>0){
     const etaTs = now + (plan-good)/rate*3600000;
     eta = fmtClock(etaTs);
-    if(etaTs > s.startedAt + durMs + s.pausedAccum) eta = '⚠ '+eta;
+    if(etaTs > s.startedAt + durMs + s.pausedAccum){ eta = 'позже дедлайна'; etaCls='red'; }
   }
   $('etaTime').textContent = eta;
-  $('etaTime').className = 'v num '+(eta.startsWith('⚠')?'amber':'green');
+  $('etaTime').className = 'v num '+etaCls;
 
   /* --- время --- */
   const left = durMs - el;
   const tl = $('timeLeft');
   if(left >= 0){
-    tl.textContent = fmtHMS(left);
+    tl.textContent = fmtDur(left);
     tl.className = 'timeBig num'+(left < 10*60000 ? ' warn':'');
     $('overtimeBox').classList.add('hidden');
   }else{
@@ -1011,7 +1104,7 @@ function renderShift(now){
   $('timeElapsed').textContent = fmtDur(el);
   $('deadlineTime').textContent = fmtClock(s.startedAt + durMs + s.pausedAccum);
 
-  /* --- цикл --- */
+  /* --- такт --- */
   const cs = cycles(s);
   $('cycLast').textContent = cs.length ? fmtSec(cs[cs.length-1]) : '—';
   $('cycAvg').textContent = cs.length ? fmtSec(cs.reduce((a,b)=>a+b,0)/cs.length) : '—';
@@ -1024,33 +1117,35 @@ function renderShift(now){
   const lim = st.settings.defectLimit;
   bpEl.className = 'num'+(bp>lim ? ' bad' : (bp > lim*0.6 ? ' warn':''));
   const bs = $('badState');
-  if(bp>lim){ bs.textContent='ПРЕВЫШЕН ЛИМИТ!'; bs.className='bad'; }
-  else if(bp > lim*0.6 && total>=5){ bs.textContent='БЛИЗКО К ЛИМИТУ'; bs.className='warn'; }
-  else { bs.textContent='НОРМА'; bs.className='ok'; }
+  if(bp>lim){ bs.textContent='Лимит превышен'; bs.className='bad'; }
+  else if(bp > lim*0.6 && total>=5){ bs.textContent='Близко к лимиту'; bs.className='warn'; }
+  else { bs.textContent='Норма'; bs.className='ok'; }
   $('badCount').textContent = fmtInt(bad);
   $('totalCount').textContent = fmtInt(total);
   $('defLimitTxt').textContent = String(lim).replace('.',',')+'%';
 
   /* --- простой --- */
-  const gap = (paused ? s.pauseStart : now) - s.lastStampAt;
+  const gap = (s.pauseStart || now) - s.lastStampAt;
   const over = gap - st.settings.idleSec*1000;
   const banner = $('idleBanner');
-  if(!paused && over > 0){
+  if(!isPaused(s) && over > 0){
     banner.classList.remove('hidden');
     $('idleTime').textContent = fmtDur(over);
   } else banner.classList.add('hidden');
 
-  /* --- верхние часы --- */
+  /* --- часы в шапке --- */
   $('topTime').textContent = fmtDur(el);
-  $('topTimeLbl').textContent = left>=0 ? ('ОСТАЛОСЬ '+fmtDur(left)) : 'ПЕРЕРАБОТКА';
+  $('topTimeLbl').textContent = left>=0 ? ('осталось '+fmtDur(left)) : 'переработка';
+  renderHeader(now);
 }
 
 function renderSummary(){
   const h = st.history[st.history.length-1];
   if(!h) return;
   const win = h.pct>=100, close = h.pct>=85;
-  $('sumEmoji').textContent = win ? '🏆' : (close ? '📈' : '💪');
-  $('sumTitle').textContent = win ? 'ПЛАН ВЫПОЛНЕН!' : 'СМЕНА ЗАВЕРШЕНА';
+  $('sumBadgeTxt').textContent = win ? 'План выполнен' : 'Смена завершена';
+  $('sumBadge').querySelector('.lamp').style.background = win ? 'var(--green)' : (close ? 'var(--amber)' : 'var(--red)');
+  $('sumTitle').textContent = 'Итоги смены';
   $('sumSub').textContent = h.opName + ' · ' + fmtDate(h.startedAt) + ' · ' + fmtClock(h.startedAt)+'–'+fmtClock(h.endedAt);
   const p = $('sumPct');
   p.textContent = (Math.round(h.pct*10)/10).toString().replace('.',',')+'%';
@@ -1073,7 +1168,7 @@ function renderHistory(){
   const H = st.history;
   const list = $('histList');
   if(!H.length){
-    list.innerHTML = '<div class="empty"><span class="em">📭</span>Пока ни одной смены.<br>Начни смену — здесь появится статистика!</div>';
+    list.innerHTML = '<div class="empty">Пока ни одной смены. Первая смена появится здесь после завершения</div>';
     $('histTotals').innerHTML = '';
     return;
   }
@@ -1094,7 +1189,7 @@ function renderHistory(){
     return '<div class="hRow">'+
       '<div class="date"><div class="d">'+fmtDate(h.startedAt)+'</div><div class="t">'+fmtClock(h.startedAt)+'–'+fmtClock(h.endedAt)+' · '+fmtDur(h.durationMs)+'</div></div>'+
       '<div class="mini"><div class="bar2"><i style="width:'+clamp(h.pct,0,100)+'%"></i></div>'+
-        '<div class="cap"><span>'+h.opName+'</span><span><b style="color:var(--txt)">'+Math.round(h.pct)+'%</b> плана</span></div></div>'+
+        '<div class="cap"><span>'+h.opName+'</span><span><b>'+Math.round(h.pct)+'%</b> плана</span></div></div>'+
       '<div class="st">'+
         '<div class="s"><div class="n num">'+fmtInt(h.good)+'</div><div class="k">готово</div></div>'+
         '<div class="s"><div class="n num" style="color:'+(h.badPct>st.settings.defectLimit?'var(--red)':'var(--green)')+'">'+h.badPct.toFixed(1).replace('.',',')+'%</div><div class="k">брак</div></div>'+
@@ -1119,16 +1214,16 @@ function floatLabel(target, text, bad){
   const el = document.createElement('div');
   el.className = 'float1'+(bad?' bad':'');
   el.textContent = text;
-  el.style.left = (r.left + r.width/2 - 18)+'px';
-  el.style.top = (r.top + r.height*0.28)+'px';
+  el.style.left = (r.left + r.width/2 - 16)+'px';
+  el.style.top = (r.top + r.height*0.26)+'px';
   document.body.appendChild(el);
-  setTimeout(()=>el.remove(), 950);
+  setTimeout(()=>el.remove(), 900);
 }
 function ripple(target){
   const r = document.createElement('span');
   r.className='ripple';
   target.appendChild(r);
-  setTimeout(()=>r.remove(), 600);
+  setTimeout(()=>r.remove(), 500);
 }
 
 let lastAct = 0;
@@ -1147,23 +1242,24 @@ function doStamp(){
   ripple(btn); floatLabel(btn, '+1', false);
   sStamp(); vibrate(18);
 
-  /* рекорд такта */
   const cs = cycles(s);
   if(cs.length>=2){
     const best = Math.min(...cs);
     if(!st.records.bestCycleMs || best < st.records.bestCycleMs){
       const wasOld = st.records.bestCycleMs;
       st.records.bestCycleMs = best;
-      if(wasOld && best < wasOld-200){ toast('⭐ НОВЫЙ РЕКОРД ТАКТА: '+fmtSec(best)+' c!', 'gold', 2600); beep(1400,0.09,'triangle',0.14); beep(1800,0.1,'triangle',0.13,0.09); }
+      if(wasOld && best < wasOld-200){
+        toast('Новый рекорд такта — '+fmtSec(best)+' c', 'gold', 2600);
+        beep(1400,0.09,'triangle',0.13); beep(1800,0.1,'triangle',0.12,0.09);
+      }
     }
   }
 
-  /* план выполнен */
   if(!s.planHit && good >= s.plan){
     s.planHit = true;
     st.records.bestGood = Math.max(st.records.bestGood||0, good);
-    toast('🎉 ПЛАН ВЫПОЛНЕН: '+fmtInt(good)+' шт!', 'gold', 3500);
-    confetti(220); flash(false); sWin(); vibrate([40,60,40]);
+    toast('План выполнен — '+fmtInt(good)+' шт', 'gold', 3200);
+    confetti(200); sWin(); vibrate([40,60,40]);
   }
   save(); renderShift(); drawSpark();
 }
@@ -1175,16 +1271,16 @@ function doDefect(){
   lastAct = now;
 
   s.actions.push({k:'b', ts:now});
-  s.lastStampAt = now;               /* брак — это тоже работа, простой не копим */
+  s.lastStampAt = now;
 
-  floatLabel($('btnDefect'), '+1 брак', true);
+  floatLabel($('btnDefect'), '+1', true);
   ripple($('btnDefect'));
-  sBad(); vibrate([50,40,50]); flash(true);
+  sBad(); vibrate([50,40,50]); flashRed();
 
   const total = goodCount(s)+badCount(s);
   const bp = total>0 ? badCount(s)/total*100 : 0;
   if(bp > st.settings.defectLimit){
-    toast('⚠ Брак '+bp.toFixed(1).replace('.',',')+'% — лимит превышен!', 'red', 2600);
+    toast('Брак '+bp.toFixed(1).replace('.',',')+'% — лимит превышен', 'red', 2800);
   }
   save(); renderShift();
 }
@@ -1195,13 +1291,12 @@ function doUndo(){
   s.lastStampAt = s.actions.length ? Math.max(...s.actions.map(x=>x.ts)) : s.startedAt;
   s.planHit = goodCount(s) >= s.plan;
   sUndo(); vibrate(25);
-  toast(a.k==='g' ? 'Отменён последний штамп' : 'Отменён последний брак', '', 1400);
+  toast(a.k==='g' ? 'Отменён последний штамп' : 'Отменён последний брак', '', 1500);
   save(); renderShift(); drawSpark();
 }
 
-async function doPause(){
-  const s = S(); if(!s) return;
-  if(isPaused(s)) return;
+function doPause(){
+  const s = S(); if(!s || isPaused(s)) return;
   s.pauseStart = Date.now();
   save(); renderHeader(); renderShift();
   $('pauseOverlay').classList.remove('hidden');
@@ -1212,7 +1307,7 @@ function doResume(){
   const now = Date.now();
   s.pausedAccum += now - s.pauseStart;
   s.pauseStart = null;
-  s.lastStampAt = now;             /* отсчёт простоя идёт заново после перерыва */
+  s.lastStampAt = now;
   s.lastTickAt = now;
   save();
   $('pauseOverlay').classList.add('hidden');
@@ -1224,7 +1319,7 @@ async function doFinish(){
   const s = S(); if(!s) return;
   const ok = await confirmDlg('Завершить смену?',
     'Готово: '+fmtInt(goodCount(s))+' шт, брак: '+fmtInt(badCount(s))+' шт. Статистика сохранится в истории.',
-    'ЗАВЕРШИТЬ');
+    'Завершить');
   if(!ok) return;
   finishShift();
 }
@@ -1253,7 +1348,7 @@ function finishShift(){
   save();
   showView('summary');
   renderSummary(); renderHeader();
-  if(rec.pct>=100){ confetti(200); sWin(); } else { sClick(); }
+  if(rec.pct>=100){ confetti(180); sWin(); } else { sClick(); }
 }
 
 function startShift(){
@@ -1266,8 +1361,8 @@ function startShift(){
   save();
   showView('shift');
   renderHeader(); renderShift(); drawSpark();
-  toast('Смена началась! Удачи 🍀', 'cyan', 2200);
-  sWin();
+  toast('Смена началась', 'blue', 2000);
+  sClick();
 }
 
 /* ================================================================
@@ -1287,8 +1382,8 @@ function readSetupForm(){
 }
 function linkRate(src){
   const durH = (clamp(parseInt($('inDurH').value,10)||0,0,48) + clamp(parseInt($('inDurM').value,10)||0,0,59)/60) || 1;
-  if(src==='plan'){ $('inRate').value = Math.max(1, Math.round((parseInt($('inPlan').value,10)||0)/durH)); }
-  else { $('inPlan').value = Math.max(1, Math.round((parseInt($('inRate').value,10)||0)*durH)); }
+  if(src==='rate'){ $('inPlan').value = Math.max(1, Math.round((parseInt($('inRate').value,10)||0)*durH)); }
+  else { $('inRate').value = Math.max(1, Math.round((parseInt($('inPlan').value,10)||0)/durH)); }
 }
 
 function openDrawer(){
@@ -1300,10 +1395,8 @@ function openDrawer(){
   $('dOpName').value = S1.opName;
   const s = S();
   $('dDur').value = (s? s.durMin : S1.durMin) + ' мин · план ' + fmtInt(s? s.plan : S1.plan) + ' шт';
-  $('dDur').disabled = true;
-  $('dOpName').disabled = false;
   $('drawerNote').textContent = s
-    ? 'Смена идёт — длительность и план заблокированы. Остальное можно менять на лету.'
+    ? 'Смена идёт — длительность и план действуют для текущей смены. Остальное можно менять на лету.'
     : 'Настройки применяются к следующей смене.';
   $('drawer').classList.add('open');
 }
@@ -1356,12 +1449,12 @@ function exportCsv(){
     a.download = 'Смена_'+new Date(h.startedAt).toISOString().slice(0,10)+'.csv';
     document.body.appendChild(a); a.click();
     setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-    toast('CSV сохранён ⬇', 'cyan');
+    toast('CSV сохранён', 'blue', 2000);
   }catch(e){ copyText(csv); }
 }
 function copyText(t){
   if(navigator.clipboard && navigator.clipboard.writeText){
-    navigator.clipboard.writeText(t).then(()=>toast('Отчёт скопирован 📋','cyan'), ()=>fallbackCopy(t));
+    navigator.clipboard.writeText(t).then(()=>toast('Отчёт скопирован', 'blue', 2000), ()=>fallbackCopy(t));
   } else fallbackCopy(t);
 }
 function fallbackCopy(t){
@@ -1369,13 +1462,14 @@ function fallbackCopy(t){
     const ta = document.createElement('textarea');
     ta.value = t; ta.style.position='fixed'; ta.style.opacity='0';
     document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
-    toast('Отчёт скопирован 📋','cyan');
-  }catch(e){ toast('Не удалось скопировать','red'); }
+    toast('Отчёт скопирован', 'blue', 2000);
+  }catch(e){ toast('Не удалось скопировать', 'red', 2400); }
 }
 
 /* ================================================================
    СОБЫТИЯ
    ================================================================ */
+let histBack = 'setup';
 function bind(){
   $('btnStart').onclick = ()=>{ sClick(); startShift(); };
   $('btnStamp').addEventListener('click', doStamp);
@@ -1397,25 +1491,24 @@ function bind(){
   $('btnCopy').onclick = ()=>{ const h=st.history[st.history.length-1]; if(h) copyText(reportText(h)); };
 
   $('btnClearHistory').onclick = async ()=>{
-    const ok = await confirmDlg('Очистить историю?', 'Все записи о сменах будут удалены безвозвратно.', 'УДАЛИТЬ');
-    if(ok){ st.history=[]; save(); renderHistory(); toast('История очищена',''); }
+    const ok = await confirmDlg('Очистить историю?', 'Все записи о сменах будут удалены.', 'Удалить');
+    if(ok){ st.history=[]; save(); renderHistory(); toast('История очищена', '', 1800); }
   };
   $('btnResetData').onclick = async ()=>{
-    const ok = await confirmDlg('Сбросить все данные?', 'Настройки, история и текущая смена будут удалены.', 'СБРОСИТЬ');
+    const ok = await confirmDlg('Сбросить все данные?', 'Настройки, история и текущая смена будут удалены.', 'Сбросить');
     if(ok){
       st = structuredClone(DEFAULTS); save();
       $('drawer').classList.remove('open');
       showView('setup'); renderSetup(); renderHeader();
-      toast('Данные сброшены','');
+      toast('Данные сброшены', '', 1800);
     }
   };
   $('btnAbout').onclick = ()=>{
     confirmDlg('Как это работает',
-      '1. Задай длительность смены, план и допустимый брак.\n2. Жми большую кнопку ШТАМП на каждую готовую деталь — приложение само считает такт и темп.\n3. Кнопка БРАК фиксирует брак и процент.\n4. Прогноз показывает, успеваешь ли ты к концу смены.\n5. В конце — заверши смену: отчёт, CSV и история.',
+      '1. Задай длительность смены, план и допустимый брак. 2. Жми Штамп на каждую готовую деталь — приложение считает такт и темп. 3. Кнопка Брак фиксирует брак и процент. 4. Лампа темпа показывает: красный — отстаёшь, жёлтый — ниже темпа, зелёный — в темпе, синий — перегоняешь. 5. В конце заверши смену — отчёт, CSV и история.',
       'Понятно');
   };
 
-  /* форма настроек */
   ['inOpName','inDurH','inDurM','inPlan','inDefectLimit','inIdleSec'].forEach(id=>{
     $(id).addEventListener('input', ()=>{
       readSetupForm();
@@ -1432,13 +1525,12 @@ function bind(){
     c.onclick = ()=>{
       const min = +c.dataset.min;
       $('inDurH').value = Math.floor(min/60); $('inDurM').value = min%60;
-      readSetupForm(); linkRate('dur'); save();
+      readSetupForm(); linkRate('plan'); save();
       document.querySelectorAll('#durChips .chip').forEach(x=>x.classList.toggle('on', x===c));
       sClick();
     };
   });
 
-  /* клавиатура: пробел = штамп, B = брак */
   addEventListener('keydown', e=>{
     if(e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
     if($('viewShift').classList.contains('hidden')) return;
@@ -1461,19 +1553,16 @@ function bind(){
 /* ================================================================
    ТАКТ ЧАСОВ
    ================================================================ */
-let histBack = 'setup';
 function tick(){
   const s = S();
   if(s && !isPaused(s) && !$('viewShift').classList.contains('hidden')){
-    /* накопление простоя */
     const now = Date.now();
     const dt = now - (s.lastTickAt||now);
     s.lastTickAt = now;
     const gap = now - s.lastStampAt;
     if(gap > st.settings.idleSec*1000) s.idleMs += Math.min(dt, 5000);
     renderShift(now);
-    if((Date.now()/1000|0) % 5 === 0) drawSpark();
-    if((Date.now()/1000|0) % 5 === 0) save();
+    if((Date.now()/1000|0) % 5 === 0){ drawSpark(); save(); }
   }
   if(s && isPaused(s)){
     $('pauseTime').textContent = fmtDur(Date.now()-s.pauseStart);
@@ -1491,7 +1580,7 @@ function boot(){
   if(st.shift){
     showView('shift');
     renderHeader(); renderShift(); drawSpark();
-    toast('Смена восстановлена ⏱', 'cyan', 2000);
+    toast('Смена восстановлена', 'blue', 2000);
     if(isPaused(st.shift)) $('pauseOverlay').classList.remove('hidden');
   }else{
     showView('setup');
@@ -1500,6 +1589,9 @@ function boot(){
   setInterval(tick, 500);
 }
 boot();
+
+/* хук для тестов и консоли */
+window.StampControl = { paceState, cycles, reportText };
 </script>
 </body>
 </html>
