@@ -95,6 +95,11 @@ check('прогноз: успеваю', $('forecastBadge').textContent.includes(
 /* --- брак --- */
 $('btnDefect').click(); await sleep(380);
 check('брак 1 шт', $('badCount').textContent === '1', $('badCount').textContent);
+check('счётчик брака на кнопке', $('defCnt').textContent === '1' && $('defCnt').classList.contains('on'), $('defCnt').textContent);
+check('время на брак на смене', /^\d{1,2}:\d{2}(:\d{2})?$/.test($('badTime').textContent), $('badTime').textContent);
+check('badTimeMs: доля брака × время', window.StampControl.badTimeMs(6, 2, 60000) === 20000,
+  String(window.StampControl.badTimeMs(6, 2, 60000)));
+check('badTimeMs: без брака — 0', window.StampControl.badTimeMs(6, 0, 60000) === 0);
 check('всего 6', $('totalCount').textContent === '6', $('totalCount').textContent);
 check('брак % = 16,7%', $('badPct').textContent.includes('16,7'), $('badPct').textContent);
 
@@ -124,7 +129,8 @@ $('modalOk').click();
 await sleep(30);
 check('итоги показаны', visible('viewSummary'));
 check('процент выполнения на итогах', /%$/.test($('sumPct').textContent), $('sumPct').textContent);
-check('в итогах 8 карточек', $('sumGrid').children.length === 8, String($('sumGrid').children.length));
+check('в итогах 9 карточек', $('sumGrid').children.length === 9, String($('sumGrid').children.length));
+check('итоги: время на брак', $('sumGrid').textContent.includes('Время на брак'));
 
 /* --- история --- */
 const state = JSON.parse(window.localStorage.getItem('stampcontrol_v1'));

@@ -277,6 +277,9 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padd
   touch-action:manipulation;position:relative;overflow:hidden;
 }
 #btnDefect:active{transform:scale(.98);background:rgba(229,72,77,.24)}
+.defCnt{min-width:26px;padding:2px 7px;border-radius:6px;font-size:13px;font-weight:600;text-align:center;background:rgba(255,255,255,.08);color:#a3a9b8;transition:background-color .15s var(--ease),color .15s var(--ease)}
+.defCnt.on{background:rgba(229,72,77,.32);color:#ffd9db}
+.defCnt.bump{animation:bump .3s var(--ease)}
 
 /* ---------- нижняя панель ---------- */
 .bottomBar{display:flex;gap:12px;margin-top:16px}
@@ -555,7 +558,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padd
           <button id="btnStamp">Штамп<span class="cap">+1 деталь</span></button>
           <div class="stampHint">Каждое нажатие — <b>1 готовая деталь</b><br>Пробел — тоже штамп</div>
           <div class="rowBtns">
-            <button id="btnDefect">Брак</button>
+            <button id="btnDefect">Брак <span class="defCnt" id="defCnt">0</span></button>
             <button class="btn ghost" id="btnUndo">Отменить последнее</button>
           </div>
         </div>
@@ -624,7 +627,8 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padd
             <div class="defMeta">
               Брак: <b id="badCount" class="num">0</b> шт<br>
               Всего: <b id="totalCount" class="num">0</b> шт<br>
-              Лимит: <b id="defLimitTxt">2,0%</b>
+              Лимит: <b id="defLimitTxt">2,0%</b><br>
+              Время на брак: <b id="badTime" class="num">00:00</b>
             </div>
           </div>
         </div>
@@ -798,6 +802,11 @@ function fmtDur(ms){
   return h>0 ? h+':'+p(m)+':'+p(ss) : p(m)+':'+p(ss);
 }
 function fmtSec(ms){ return (ms/1000).toFixed(1).replace('.',','); }
+/* время, потраченное на брак: доля брака × фактическое время смены */
+function badTimeMs(total, bad, elapsedMs){
+  if(!total || !bad) return 0;
+  return Math.round(elapsedMs * bad / total);
+}
 function fmtClock(ts){ const d=new Date(ts); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
 function fmtDate(ts){ const d=new Date(ts); return d.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric'}); }
 
@@ -1139,6 +1148,13 @@ function renderShift(now){
   $('badCount').textContent = fmtInt(bad);
   $('totalCount').textContent = fmtInt(total);
   $('defLimitTxt').textContent = String(lim).replace('.',',')+'%';
+  $('badTime').textContent = fmtDur(badTimeMs(total, bad, el));
+  const dc = $('defCnt');
+  if(dc.textContent !== fmtInt(bad)){
+    dc.textContent = fmtInt(bad);
+    dc.classList.toggle('on', bad>0);
+    dc.classList.remove('bump'); void dc.offsetWidth; dc.classList.add('bump');
+  }
 
   /* --- простой --- */
   const gap = (s.pauseStart || now) - s.lastStampAt;
@@ -1171,6 +1187,7 @@ function renderSummary(){
     ['Готово', fmtInt(h.good)+' <small>шт</small>'],
     ['План', fmtInt(h.plan)+' <small>шт</small>'],
     ['Брак', fmtInt(h.bad)+' <small>шт · '+h.badPct.toString().replace('.',',')+'%</small>'],
+    ['Время на брак', fmtDur(badTimeMs(h.good+h.bad, h.bad, h.durationMs))],
     ['Средний такт', fmtSec(h.avgMs)+' <small>с</small>'],
     ['Лучший такт', fmtSec(h.bestMs)+' <small>с</small>'],
     ['Простой', Math.round(h.idleMs/60000)+' <small>мин</small>'],
@@ -1441,6 +1458,7 @@ function reportText(h){
     'План: '+fmtInt(h.plan)+' шт',
     'Готово: '+fmtInt(h.good)+' шт ('+Math.round(h.pct)+'% выполнения)',
     'Брак: '+fmtInt(h.bad)+' шт ('+h.badPct.toFixed(1).replace('.',',')+'%)',
+    'Время на брак: '+fmtDur(badTimeMs(h.good+h.bad, h.bad, h.durationMs)),
     'Средний такт: '+(h.avgMs?fmtSec(h.avgMs):'—')+' c',
     'Лучший такт: '+(h.bestMs?fmtSec(h.bestMs):'—')+' c',
     'Простой: '+Math.round(h.idleMs/60000)+' мин',
@@ -1450,9 +1468,9 @@ function reportText(h){
 }
 function exportCsv(){
   const h = st.history[st.history.length-1]; if(!h) return;
-  const head = 'Дата;Начало;Конец;Операция;План;Готово;Брак;Брак %;Выполнение %;Средний такт с;Лучший такт с;Простой мин;Длительность';
+  const head = 'Дата;Начало;Конец;Операция;План;Готово;Брак;Брак %;Время на брак;Выполнение %;Средний такт с;Лучший такт с;Простой мин;Длительность';
   const row = [fmtDate(h.startedAt), fmtClock(h.startedAt), fmtClock(h.endedAt), h.opName,
-    h.plan, h.good, h.bad, h.badPct.toFixed(1), h.pct.toFixed(1),
+    h.plan, h.good, h.bad, h.badPct.toFixed(1), fmtDur(badTimeMs(h.good+h.bad, h.bad, h.durationMs)), h.pct.toFixed(1),
     h.avgMs?(h.avgMs/1000).toFixed(1):'', h.bestMs?(h.bestMs/1000).toFixed(1):'',
     Math.round(h.idleMs/60000), fmtDur(h.durationMs)].join(';');
   const csv = '\uFEFF'+head+'\n'+row+'\n';
@@ -1605,7 +1623,7 @@ function boot(){
 boot();
 
 /* хук для тестов и консоли */
-window.StampControl = { paceState, cycles, reportText };
+window.StampControl = { paceState, cycles, reportText, badTimeMs };
 </script>
 </body>
 </html>
