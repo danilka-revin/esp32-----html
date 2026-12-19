@@ -1,0 +1,1597 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d14">
+<title>Штамп-Контроль — учёт деталей за смену</title>
+<style>
+/* ============================================================
+   ШТАМП-КОНТРОЛЬ · офлайн-приложение оператора штамповки
+   Направление: ночная смена у пресса — графитовая сталь,
+   приборная панель, сигнальные лампы темпа.
+   Спектр темпа: красный — отстаёшь, жёлтый — ниже темпа,
+   зелёный — в темпе, синий — перегоняешь.
+   ============================================================ */
+:root{
+  /* Ink ramp — нейтраль приборной панели */
+  --panel:#07080d;
+  --bg:#0b0d14;
+  --card:#11141c;
+  --raised:#1a1e28;
+  --line:rgba(238,240,245,.08);
+  --line2:rgba(238,240,245,.14);
+  --txt:#eef0f5;
+  --txt2:#a3a9b8;
+  --txt3:#7a8296;
+  --off:#eef0f5;
+  --on-off:#10141c;
+  /* Спектр темпа — сигнальные лампы */
+  --red:#e5484d;
+  --amber:#dd9b3a;
+  --green:#4cc38a;
+  --blue:#4c8dff;
+  --pace:var(--txt3);
+  --r-card:14px;
+  --r-ctl:8px;
+  --r-tag:6px;
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  background:var(--bg);
+  color:var(--txt);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  font-size:14.5px;
+  line-height:1.45;
+  overflow:hidden;
+  user-select:none;
+  -webkit-user-select:none;
+  -webkit-touch-callout:none;
+}
+button,input{font-family:inherit;color:inherit}
+button{border:0;cursor:pointer;background:none}
+.num{font-variant-numeric:tabular-nums}
+.hidden{display:none!important}
+svg{display:block}
+
+/* ---------- каркас ---------- */
+#app{display:flex;flex-direction:column;height:100vh;height:100dvh}
+header{
+  display:flex;align-items:center;gap:16px;
+  height:60px;padding:0 24px;
+  background:var(--panel);
+  border-bottom:1px solid var(--line);
+  z-index:20;flex:0 0 auto;
+}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.brand .mark{
+  width:32px;height:32px;border-radius:var(--r-ctl);flex:0 0 auto;
+  background:var(--raised);
+  border:1px solid var(--line2);
+  display:grid;place-items:center;color:var(--txt2);
+}
+.brand h1{font-size:16px;font-weight:600;letter-spacing:0;white-space:nowrap}
+.brand .sub{font-size:12px;color:var(--txt3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:32vw}
+#statusChip{
+  margin-left:auto;
+  display:flex;align-items:center;gap:8px;
+  font-size:13px;font-weight:500;
+  padding:6px 12px;border-radius:var(--r-ctl);
+  background:var(--raised);border:1px solid var(--line);
+  color:var(--txt2);white-space:nowrap;
+}
+.lamp{width:8px;height:8px;border-radius:50%;background:var(--txt3);flex:0 0 auto}
+#statusChip.s-red{color:#f2b8ba;border-color:rgba(229,72,77,.45);background:rgba(229,72,77,.12)}
+#statusChip.s-red .lamp{background:var(--red)}
+#statusChip.s-amber{color:#ecc893;border-color:rgba(221,155,58,.45);background:rgba(221,155,58,.1)}
+#statusChip.s-amber .lamp{background:var(--amber)}
+#statusChip.s-green{color:#a8e6c9;border-color:rgba(76,195,138,.45);background:rgba(76,195,138,.1)}
+#statusChip.s-green .lamp{background:var(--green)}
+#statusChip.s-blue{color:#b7ccff;border-color:rgba(76,141,255,.45);background:rgba(76,141,255,.1)}
+#statusChip.s-blue .lamp{background:var(--blue)}
+.topClock{text-align:right;line-height:1.2}
+.topClock .t1{font-size:17px;font-weight:500}
+.topClock .t2{font-size:11px;color:var(--txt3)}
+.iconBtn{
+  width:36px;height:36px;border-radius:var(--r-ctl);color:var(--txt2);
+  background:var(--raised);border:1px solid var(--line);
+  display:grid;place-items:center;
+  transition:background-color .12s var(--ease),transform .12s var(--ease);
+}
+.iconBtn:active{transform:scale(.94);background:#202634}
+
+main{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:24px 24px 32px}
+.view{max-width:1440px;margin:0 auto}
+
+/* ---------- карточки ---------- */
+.card{
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:var(--r-card);
+  padding:20px;
+  position:relative;
+}
+.card h3{
+  font-size:12px;font-weight:500;color:var(--txt3);
+  margin-bottom:16px;
+}
+
+/* ---------- сетка смены ---------- */
+.shiftGrid{display:grid;gap:16px;grid-template-columns:1fr}
+@media (min-width:1000px){
+  .shiftGrid{grid-template-columns:repeat(12,1fr);grid-auto-rows:minmax(152px,auto)}
+  .z-stamp{grid-column:span 4;grid-row:span 2}
+  .z-progress{grid-column:span 5}
+  .z-forecast{grid-column:span 3}
+  .z-time{grid-column:span 3}
+  .z-cycle{grid-column:span 5}
+  .z-defect{grid-column:span 4}
+}
+
+/* ---------- кнопка ШТАМП — клавиша пресса ---------- */
+.z-stamp{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+#btnStamp{
+  --sz:min(30vh,232px);
+  width:var(--sz);height:var(--sz);border-radius:50%;
+  font-size:30px;font-weight:600;color:var(--on-off);
+  background:#e7eaef;
+  box-shadow:inset 0 -6px 0 rgba(0,0,0,.14), inset 0 1px 0 rgba(255,255,255,.9), 0 2px 6px rgba(0,0,0,.4);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+  transition:transform .1s var(--ease), background-color .12s var(--ease);
+  position:relative;overflow:hidden;touch-action:manipulation;
+}
+#btnStamp .cap{font-size:12px;font-weight:500;letter-spacing:.04em;color:#5b6472}
+#btnStamp:active,#btnStamp.hit{transform:scale(.965);background:#d8dce3}
+#btnStamp .ripple{
+  position:absolute;left:50%;top:50%;width:12px;height:12px;border-radius:50%;
+  background:rgba(16,20,28,.16);transform:translate(-50%,-50%) scale(1);opacity:1;
+  animation:ripple .45s var(--ease) forwards;pointer-events:none;
+}
+@keyframes ripple{to{transform:translate(-50%,-50%) scale(26);opacity:0}}
+.float1{
+  position:absolute;font-weight:600;font-size:24px;color:var(--txt);
+  pointer-events:none;z-index:5;
+  animation:floatUp .85s var(--ease) forwards;
+}
+.float1.bad{color:var(--red)}
+@keyframes floatUp{0%{opacity:0;transform:translateY(4px) scale(.8)}25%{opacity:1;transform:translateY(-12px) scale(1)}100%{opacity:0;transform:translateY(-64px) scale(1)}}
+.stampHint{font-size:12.5px;color:var(--txt3);text-align:center;line-height:1.5}
+.stampHint b{color:var(--txt2);font-weight:500}
+.rowBtns{display:flex;gap:8px;width:100%;max-width:320px}
+
+/* ---------- кнопки ---------- */
+.btn{
+  border-radius:var(--r-ctl);padding:0 20px;
+  font-size:14.5px;font-weight:500;
+  background:var(--raised);border:1px solid var(--line);
+  color:var(--txt);
+  transition:transform .12s var(--ease),background-color .12s var(--ease);
+  flex:1;min-height:44px;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+}
+.btn:active{transform:scale(.97);background:#202634}
+.btn.primary{
+  background:var(--off);color:var(--on-off);border-color:transparent;
+  font-weight:600;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9), 0 2px 6px rgba(0,0,0,.35);
+}
+.btn.primary:active{background:#d8dce3}
+.btn.danger{background:rgba(229,72,77,.14);border-color:rgba(229,72,77,.4);color:#f2b8ba}
+.btn.danger:active{background:rgba(229,72,77,.22)}
+.btn.ghost{background:transparent;border-color:var(--line2);color:var(--txt2)}
+.btn.ghost:active{background:var(--raised)}
+.btn:disabled{opacity:.4;pointer-events:none}
+
+/* ---------- прогресс ---------- */
+.progressTop{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+#goodCount{font-size:44px;font-weight:500;line-height:1;color:var(--txt)}
+#goodCount.bump{animation:bump .3s var(--ease)}
+@keyframes bump{0%{transform:scale(1)}40%{transform:scale(1.06)}100%{transform:scale(1)}}
+.planOf{font-size:16px;color:var(--txt3);font-weight:400}
+#pctText{margin-left:auto;font-size:22px;font-weight:500;color:var(--txt2)}
+.bar{
+  position:relative;height:10px;border-radius:var(--r-tag);margin-top:16px;
+  background:var(--raised);
+}
+#progressFill{
+  position:absolute;inset:0;width:100%;border-radius:var(--r-tag);
+  background:var(--pace);
+  transform-origin:left center;transform:scaleX(0);
+  transition:transform .5s var(--ease), background-color .3s var(--ease);
+}
+#normMarker{
+  position:absolute;top:-5px;bottom:-5px;left:0;width:2px;
+  background:var(--txt3);
+  transition:transform .5s var(--ease);
+}
+#normMarker::after{
+  content:'Норма';position:absolute;top:-16px;left:50%;transform:translateX(-50%);
+  font-size:10px;color:var(--txt3);white-space:nowrap;
+}
+.progressFoot{display:flex;justify-content:space-between;margin-top:16px;font-size:13px;color:var(--txt3);gap:8px;flex-wrap:wrap}
+#paceBadge{
+  font-weight:500;padding:4px 10px;border-radius:var(--r-tag);font-size:13px;
+  background:var(--raised);border:1px solid var(--line);color:var(--txt2);
+  transition:color .2s var(--ease),border-color .2s var(--ease),background-color .2s var(--ease);
+}
+#paceBadge.p-red{color:#f2b8ba;border-color:rgba(229,72,77,.5);background:rgba(229,72,77,.12)}
+#paceBadge.p-amber{color:#ecc893;border-color:rgba(221,155,58,.5);background:rgba(221,155,58,.1)}
+#paceBadge.p-green{color:#a8e6c9;border-color:rgba(76,195,138,.5);background:rgba(76,195,138,.1)}
+#paceBadge.p-blue{color:#b7ccff;border-color:rgba(76,141,255,.5);background:rgba(76,141,255,.1)}
+.progressFoot b{color:var(--txt2);font-weight:500}
+
+/* ---------- прогноз ---------- */
+.forecastBadge{
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  border-radius:var(--r-ctl);padding:12px;font-weight:600;font-size:16px;
+  margin-bottom:12px;border:1px solid var(--line);
+  background:var(--raised);color:var(--txt2);
+}
+.forecastBadge.ok{background:rgba(76,195,138,.12);color:#a8e6c9;border-color:rgba(76,195,138,.45)}
+.forecastBadge.no{background:rgba(229,72,77,.14);color:#f2b8ba;border-color:rgba(229,72,77,.5)}
+.fRow{display:flex;justify-content:space-between;align-items:center;padding:8px 0;font-size:13.5px;color:var(--txt3);border-bottom:1px solid var(--line)}
+.fRow:last-child{border-bottom:0}
+.fRow .v{font-weight:500;font-size:14.5px;color:var(--txt)}
+.fRow .v.green{color:var(--green)} .fRow .v.amber{color:var(--amber)} .fRow .v.red{color:var(--red)}
+
+/* ---------- время ---------- */
+.timeBig{font-size:36px;font-weight:500;line-height:1.1;color:var(--txt)}
+.timeBig.warn{color:var(--amber)}
+.timeBig.over{color:var(--red)}
+.timeLbl{font-size:12px;color:var(--txt3);margin-bottom:6px}
+.timeSub{display:flex;justify-content:space-between;margin-top:12px;font-size:13px;color:var(--txt3)}
+.timeSub b{color:var(--txt2);font-weight:500}
+#overtimeBox{margin-top:12px;padding:8px 12px;border-radius:var(--r-ctl);background:rgba(229,72,77,.12);border:1px solid rgba(229,72,77,.4);color:#f2b8ba;font-weight:500;font-size:13.5px;text-align:center}
+
+/* ---------- такт ---------- */
+.cycRow{display:flex;gap:8px;margin-bottom:12px}
+.cyc{flex:1;background:var(--raised);border:1px solid var(--line);border-radius:var(--r-ctl);padding:10px 8px;text-align:center}
+.cyc .l{font-size:11.5px;color:var(--txt3)}
+.cyc .v{font-size:22px;font-weight:500;margin-top:2px;color:var(--txt)}
+.cyc.best .v{color:var(--txt)}
+.cyc .u{font-size:11px;color:var(--txt3)}
+#spark{width:100%;height:72px;display:block}
+.sparkCap{font-size:11.5px;color:var(--txt3);display:flex;justify-content:space-between;margin-top:4px}
+
+/* ---------- брак ---------- */
+.z-defect{display:flex;flex-direction:column}
+.defTop{display:flex;align-items:center;gap:16px}
+#badPct{font-size:40px;font-weight:500;line-height:1;color:var(--green)}
+#badPct.warn{color:var(--amber)}
+#badPct.bad{color:var(--red)}
+.defMeta{font-size:13.5px;color:var(--txt3);line-height:1.6}
+.defMeta b{color:var(--txt2);font-weight:500}
+#badState{font-size:12.5px;font-weight:500;margin-top:6px;padding:4px 10px;border-radius:var(--r-tag);display:inline-block;background:var(--raised);border:1px solid var(--line);color:var(--txt2)}
+#badState.ok{color:#a8e6c9;border-color:rgba(76,195,138,.4)}
+#badState.warn{color:#ecc893;border-color:rgba(221,155,58,.4)}
+#badState.bad{color:#f2b8ba;border-color:rgba(229,72,77,.45);background:rgba(229,72,77,.1)}
+#btnDefect{
+  margin-top:auto;width:100%;min-height:56px;border-radius:var(--r-ctl);
+  font-size:16px;font-weight:600;
+  background:rgba(229,72,77,.16);color:#f2b8ba;border:1px solid rgba(229,72,77,.5);
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  transition:transform .1s var(--ease),background-color .12s var(--ease);
+  touch-action:manipulation;
+}
+#btnDefect:active{transform:scale(.98);background:rgba(229,72,77,.24)}
+
+/* ---------- нижняя панель ---------- */
+.bottomBar{display:flex;gap:12px;margin-top:16px}
+.bottomBar .btn{min-height:48px}
+
+/* ---------- предупреждения ---------- */
+#idleBanner{
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  margin-bottom:16px;padding:12px 16px;border-radius:var(--r-ctl);
+  font-weight:500;font-size:14.5px;
+  background:rgba(229,72,77,.14);border:1px solid rgba(229,72,77,.5);color:#f2b8ba;
+}
+#idleBanner .num{font-weight:600}
+
+/* ---------- настройка смены ---------- */
+.setupWrap{max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.setupHead{padding:8px 0 0}
+.setupHead h2{font-size:28px;font-weight:500;letter-spacing:0}
+.setupHead p{color:var(--txt3);font-size:14px;margin-top:8px;max-width:56ch}
+.formGrid{display:grid;gap:16px;grid-template-columns:1fr}
+@media (min-width:720px){.formGrid{grid-template-columns:1fr 1fr}}
+.field{display:flex;flex-direction:column;gap:8px}
+.field.full{grid-column:1/-1}
+.field label{font-size:12.5px;font-weight:500;color:var(--txt3)}
+.field input[type=text],.field input[type=number]{
+  background:var(--panel);border:1px solid var(--line2);border-radius:var(--r-ctl);
+  padding:12px 14px;font-size:18px;font-weight:500;outline:none;
+  transition:border-color .15s var(--ease);width:100%;
+}
+.field input:focus{border-color:var(--blue)}
+.field input[type=text]{font-size:15px}
+.field .hint{font-size:12px;color:var(--txt3)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{
+  padding:10px 18px;border-radius:var(--r-ctl);font-size:14px;font-weight:500;
+  background:var(--raised);border:1px solid var(--line);color:var(--txt2);
+  transition:background-color .12s var(--ease),color .12s var(--ease),border-color .12s var(--ease);
+}
+.chip.on{background:var(--off);color:var(--on-off);border-color:transparent}
+.durCustom{display:flex;gap:8px;align-items:center}
+.durCustom input{max-width:104px;text-align:center}
+.durCustom span{color:var(--txt3);font-size:13px}
+.toggles{display:flex;gap:12px;flex-wrap:wrap}
+.tg{display:flex;align-items:center;gap:12px;background:var(--raised);border:1px solid var(--line);padding:12px 16px;border-radius:var(--r-ctl);font-weight:500;font-size:14px;cursor:pointer}
+.tg input{display:none}
+.tg .sw{width:40px;height:24px;border-radius:12px;background:#2a3140;position:relative;transition:background-color .15s var(--ease);flex:0 0 auto}
+.tg .sw::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#8b93a5;transition:transform .15s var(--ease),background-color .15s var(--ease)}
+.tg input:checked + .sw{background:rgba(76,141,255,.35)}
+.tg input:checked + .sw::after{transform:translateX(16px);background:var(--blue)}
+#btnStart{
+  min-height:56px;font-size:17px;font-weight:600;border-radius:var(--r-ctl);
+  background:var(--off);color:var(--on-off);border-color:transparent;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9), 0 2px 8px rgba(0,0,0,.4);
+}
+#btnStart:active{transform:scale(.99);background:#d8dce3}
+.setupFoot{display:flex;gap:12px}
+.setupFoot .btn{min-height:44px}
+
+/* легенда спектра темпа */
+.spectrumLegend{
+  display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+  padding:12px 16px;border-radius:var(--r-ctl);
+  background:var(--card);border:1px solid var(--line);
+  font-size:12.5px;color:var(--txt3);
+}
+.spectrumLegend .sl{display:flex;align-items:center;gap:7px}
+.spectrumLegend .lamp.r{background:var(--red)}
+.spectrumLegend .lamp.a{background:var(--amber)}
+.spectrumLegend .lamp.g{background:var(--green)}
+.spectrumLegend .lamp.b{background:var(--blue)}
+
+/* ---------- пауза ---------- */
+#pauseOverlay{
+  position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+  background:rgba(7,8,13,.94);
+}
+#pauseOverlay h2{font-size:32px;font-weight:500;letter-spacing:.08em;color:var(--txt2)}
+#pauseTime{font-size:28px;font-weight:500;color:var(--txt)}
+#btnResume{min-width:300px;min-height:56px;font-size:16px}
+
+/* ---------- итоги ---------- */
+.sumWrap{max-width:1000px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.sumHero{text-align:center;padding:32px 24px 24px}
+.sumHero .badge{
+  display:inline-flex;align-items:center;gap:8px;
+  font-size:13px;font-weight:500;color:var(--txt2);
+  background:var(--raised);border:1px solid var(--line);
+  padding:6px 14px;border-radius:var(--r-tag);margin-bottom:16px;
+}
+.sumHero h2{font-size:28px;font-weight:500}
+.sumHero p{color:var(--txt3);margin-top:8px;font-size:14px}
+.sumPct{font-size:56px;font-weight:500;margin-top:16px;color:var(--txt);line-height:1}
+.sumPct.win{color:var(--green)}
+.sumPct.lose{color:var(--amber)}
+.sumCap{font-size:13px;color:var(--txt3);margin-top:8px}
+.sumGrid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.sumCell{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);padding:16px 12px;text-align:center}
+.sumCell .l{font-size:11.5px;color:var(--txt3)}
+.sumCell .v{font-size:24px;font-weight:500;margin-top:6px}
+.sumCell .v small{font-size:13px;color:var(--txt3);font-weight:400}
+.sumBtns{display:flex;gap:12px;flex-wrap:wrap}
+.sumBtns .btn{flex:1;min-width:150px;min-height:48px}
+
+/* ---------- история ---------- */
+.histWrap{max-width:1000px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.histHead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.histHead h2{font-size:24px;font-weight:500}
+.histHead .acts{display:flex;gap:8px}
+.histTotals{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.histList{display:flex;flex-direction:column;gap:8px}
+.hRow{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);padding:16px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.hRow .date{min-width:148px}
+.hRow .date .d{font-weight:500;font-size:15px}
+.hRow .date .t{font-size:12px;color:var(--txt3)}
+.hRow .mini{flex:1;min-width:160px}
+.hRow .mini .bar2{height:6px;border-radius:var(--r-tag);background:var(--raised);overflow:hidden;position:relative}
+.hRow .mini .bar2 i{position:absolute;inset:0 auto 0 0;background:var(--txt2);border-radius:var(--r-tag)}
+.hRow .mini .cap{font-size:12px;color:var(--txt3);margin-top:6px;display:flex;justify-content:space-between;gap:8px}
+.hRow .mini .cap b{color:var(--txt2);font-weight:500}
+.hRow .st{display:flex;gap:20px;text-align:center;margin-left:auto}
+.hRow .st .s .n{font-weight:500;font-size:16px}
+.hRow .st .s .k{font-size:10.5px;color:var(--txt3)}
+.hRow .st .s.rec .n{color:var(--amber)}
+.empty{text-align:center;color:var(--txt3);padding:40px 12px;font-size:14px}
+
+/* ---------- ящик настроек ---------- */
+#drawer{
+  position:fixed;top:0;right:0;bottom:0;width:min(400px,92vw);z-index:70;
+  background:var(--panel);border-left:1px solid var(--line);
+  transform:translateX(104%);transition:transform .28s var(--ease);
+  display:flex;flex-direction:column;
+}
+#drawer.open{transform:translateX(0)}
+#drawer .dh{display:flex;align-items:center;justify-content:space-between;padding:16px 24px;border-bottom:1px solid var(--line)}
+#drawer .dh h2{font-size:16px;font-weight:600}
+#drawer .db{padding:24px;overflow-y:auto;display:flex;flex-direction:column;gap:16px}
+.note{font-size:12.5px;color:var(--txt3);background:var(--card);border:1px solid var(--line);border-radius:var(--r-ctl);padding:12px;line-height:1.5}
+
+/* ---------- модалка / тосты / эффекты ---------- */
+#modal{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;background:rgba(7,8,13,.8);padding:20px}
+#modal .box{width:min(440px,100%);background:var(--card);border:1px solid var(--line2);border-radius:16px;padding:24px;text-align:center;animation:pop .22s var(--ease)}
+@keyframes pop{from{transform:scale(.96);opacity:0}to{transform:scale(1);opacity:1}}
+#modal h3{font-size:18px;font-weight:600}
+#modal p{color:var(--txt2);margin-top:10px;font-size:14px;line-height:1.55}
+#modal .mb{display:flex;gap:12px;margin-top:24px}
+#modal .mb .btn{min-height:44px}
+#toasts{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:95;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+.toast{
+  background:#1a1e28;border:1px solid var(--line2);border-radius:var(--r-ctl);
+  padding:12px 20px;font-weight:500;font-size:14px;color:var(--txt);
+  animation:toastIn .24s var(--ease);white-space:nowrap;max-width:92vw;text-align:center;
+}
+.toast.gold{border-color:rgba(221,155,58,.5);color:#ecc893}
+.toast.red{border-color:rgba(229,72,77,.5);color:#f2b8ba}
+.toast.blue{border-color:rgba(76,141,255,.5);color:#b7ccff}
+@keyframes toastIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+#fx{position:fixed;inset:0;z-index:80;pointer-events:none}
+#flash{position:fixed;inset:0;z-index:75;pointer-events:none;background:var(--red);opacity:0}
+#flash.go{animation:flash .4s ease-out}
+@keyframes flash{from{opacity:.16}to{opacity:0}}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-thumb{background:#262c3a;border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header>
+    <div class="brand">
+      <div class="mark" aria-hidden="true">
+        <!-- знак пресса: ползунок и штамповочная плита -->
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3v6"/><path d="M8.5 7.5 12 11l3.5-3.5"/><rect x="5" y="12" width="14" height="4" rx="1"/><path d="M4 20h16"/>
+        </svg>
+      </div>
+      <div>
+        <h1>Штамп-Контроль</h1>
+        <div class="sub" id="opNameHeader">Учёт штамповки за смену</div>
+      </div>
+    </div>
+    <div id="statusChip"><span class="lamp"></span><span id="statusChipTxt">Смена не начата</span></div>
+    <div class="topClock">
+      <div class="t1 num" id="topTime">00:00</div>
+      <div class="t2" id="topTimeLbl">Время смены</div>
+    </div>
+    <button class="iconBtn" id="btnGear" title="Настройки" aria-label="Настройки">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h0a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55h0a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v0a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/>
+      </svg>
+    </button>
+  </header>
+
+  <main>
+    <!-- ================= НАСТРОЙКА СМЕНЫ ================= -->
+    <section class="view setupWrap" id="viewSetup">
+      <div class="setupHead">
+        <h2>Настройка смены</h2>
+        <p>Задай длительность и норму. Приложение считает такт, темп и показывает, успеваешь ли ты к концу смены.</p>
+      </div>
+
+      <div class="card">
+        <h3>Параметры</h3>
+        <div class="formGrid">
+          <div class="field full">
+            <label>Операция или деталь</label>
+            <input type="text" id="inOpName" maxlength="60" placeholder="Штамп М-12, левое крыло">
+          </div>
+          <div class="field full">
+            <label>Длительность смены</label>
+            <div class="chips" id="durChips">
+              <button class="chip" data-min="240">4 часа</button>
+              <button class="chip" data-min="480">8 часов</button>
+              <button class="chip" data-min="720">12 часов</button>
+              <button class="chip" data-min="1440">24 часа</button>
+            </div>
+            <div class="durCustom">
+              <input type="number" id="inDurH" min="0" max="48" value="8"><span>ч</span>
+              <input type="number" id="inDurM" min="0" max="59" value="0"><span>мин</span>
+            </div>
+          </div>
+          <div class="field">
+            <label>План на смену, шт</label>
+            <input type="number" id="inPlan" min="1" max="999999" value="600">
+            <div class="hint">Сколько деталей нужно сделать за смену</div>
+          </div>
+          <div class="field">
+            <label>Темп, шт/час</label>
+            <input type="number" id="inRate" min="1" max="9999" value="45">
+            <div class="hint">Связано с планом: план = темп × время</div>
+          </div>
+          <div class="field">
+            <label>Допустимый брак, %</label>
+            <input type="number" id="inDefectLimit" min="0" max="100" step="0.1" value="2">
+          </div>
+          <div class="field">
+            <label>Порог простоя, сек</label>
+            <input type="number" id="inIdleSec" min="10" max="3600" value="90">
+            <div class="hint">Если дольше нет штампа — считаем простой</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Отклик</h3>
+        <div class="toggles">
+          <label class="tg"><input type="checkbox" id="tgSound" checked><span class="sw"></span> Звук при штампе</label>
+          <label class="tg"><input type="checkbox" id="tgHaptic" checked><span class="sw"></span> Вибро-отклик</label>
+        </div>
+      </div>
+
+      <div class="spectrumLegend" title="Шкала темпа смены">
+        <span class="sl"><span class="lamp r"></span> отстаёшь</span>
+        <span class="sl"><span class="lamp a"></span> ниже темпа</span>
+        <span class="sl"><span class="lamp g"></span> в темпе</span>
+        <span class="sl"><span class="lamp b"></span> перегоняешь</span>
+      </div>
+
+      <button id="btnStart" class="btn">Начать смену</button>
+
+      <div class="setupFoot">
+        <button class="btn ghost" id="btnHistoryFromSetup">История смен</button>
+        <button class="btn ghost" id="btnAbout">Как это работает</button>
+      </div>
+    </section>
+
+    <!-- ================= ЭКРАН СМЕНЫ ================= -->
+    <section class="view hidden" id="viewShift">
+      <div id="idleBanner" class="hidden">Простой <span class="num" id="idleTime">00:00</span> — нет штампов</div>
+
+      <div class="shiftGrid">
+
+        <!-- ШТАМП -->
+        <div class="card z-stamp">
+          <button id="btnStamp">Штамп<span class="cap">+1 деталь</span></button>
+          <div class="stampHint">Каждое нажатие — <b>1 готовая деталь</b><br>Пробел — тоже штамп</div>
+          <div class="rowBtns">
+            <button class="btn ghost" id="btnUndo">Отменить последнее</button>
+          </div>
+        </div>
+
+        <!-- ПРОГРЕСС -->
+        <div class="card z-progress">
+          <h3>Выполнение плана</h3>
+          <div class="progressTop">
+            <span id="goodCount" class="num">0</span>
+            <span class="planOf">/ <span id="planCount" class="num">600</span> шт</span>
+            <span id="pctText" class="num">0%</span>
+          </div>
+          <div class="bar">
+            <div id="progressFill"></div>
+            <div id="normMarker"></div>
+          </div>
+          <div class="progressFoot">
+            <span id="paceBadge">В темпе</span>
+            <span>Осталось: <b id="leftCount" class="num">600</b> шт</span>
+            <span>По времени: <b id="timePct" class="num">0%</b></span>
+          </div>
+        </div>
+
+        <!-- ПРОГНОЗ -->
+        <div class="card z-forecast">
+          <h3>Успеваю ли я</h3>
+          <div class="forecastBadge ok" id="forecastBadge">Успеваю</div>
+          <div class="fRow"><span>Прогноз к концу</span><span class="v num" id="forecastVal">0 шт</span></div>
+          <div class="fRow"><span>Нужный темп</span><span class="v num" id="needRate">0 шт/ч</span></div>
+          <div class="fRow"><span>Текущий темп</span><span class="v num" id="curRate">0 шт/ч</span></div>
+          <div class="fRow"><span>План закончу</span><span class="v green num" id="etaTime">—</span></div>
+        </div>
+
+        <!-- ВРЕМЯ -->
+        <div class="card z-time">
+          <h3>Время смены</h3>
+          <div class="timeLbl">Осталось</div>
+          <div class="timeBig num" id="timeLeft">08:00:00</div>
+          <div class="timeSub">
+            <span>Прошло <b class="num" id="timeElapsed">00:00</b></span>
+            <span>Дедлайн <b class="num" id="deadlineTime">16:00</b></span>
+          </div>
+          <div id="overtimeBox" class="hidden">Переработка <span class="num" id="overtimeVal">00:00</span></div>
+        </div>
+
+        <!-- ТАКТ -->
+        <div class="card z-cycle">
+          <h3>Такт</h3>
+          <div class="cycRow">
+            <div class="cyc"><div class="l">Последний</div><div class="v num" id="cycLast">—</div><div class="u">сек</div></div>
+            <div class="cyc"><div class="l">Средний</div><div class="v num" id="cycAvg">—</div><div class="u">сек</div></div>
+            <div class="cyc best"><div class="l">Лучший</div><div class="v num" id="cycBest">—</div><div class="u">сек</div></div>
+          </div>
+          <canvas id="spark" width="600" height="144"></canvas>
+          <div class="sparkCap"><span>последние такты</span><span id="sparkInfo">&nbsp;</span></div>
+        </div>
+
+        <!-- БРАК -->
+        <div class="card z-defect">
+          <h3>Контроль качества</h3>
+          <div class="defTop">
+            <div>
+              <div id="badPct" class="num">0%</div>
+              <span id="badState" class="ok">Норма</span>
+            </div>
+            <div class="defMeta">
+              Брак: <b id="badCount" class="num">0</b> шт<br>
+              Всего: <b id="totalCount" class="num">0</b> шт<br>
+              Лимит: <b id="defLimitTxt">2,0%</b>
+            </div>
+          </div>
+          <div style="flex:1;min-height:8px"></div>
+          <button id="btnDefect">Брак</button>
+        </div>
+      </div>
+
+      <div class="bottomBar">
+        <button class="btn ghost" id="btnPause">Перерыв</button>
+        <button class="btn danger" id="btnFinish">Завершить смену</button>
+      </div>
+    </section>
+
+    <!-- ================= ИТОГИ ================= -->
+    <section class="view hidden" id="viewSummary">
+      <div class="sumWrap">
+        <div class="card sumHero">
+          <div class="badge" id="sumBadge"><span class="lamp"></span><span id="sumBadgeTxt">Смена завершена</span></div>
+          <h2 id="sumTitle">Итоги смены</h2>
+          <p id="sumSub">—</p>
+          <div class="sumPct num" id="sumPct">0%</div>
+          <div class="sumCap">выполнение плана</div>
+        </div>
+        <div class="sumGrid" id="sumGrid"></div>
+        <div class="sumBtns">
+          <button class="btn primary" id="btnNewShift">Новая смена</button>
+          <button class="btn" id="btnCsv">Экспорт CSV</button>
+          <button class="btn ghost" id="btnCopy">Копировать отчёт</button>
+          <button class="btn ghost" id="btnHistoryFromSum">История</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= ИСТОРИЯ ================= -->
+    <section class="view hidden" id="viewHistory">
+      <div class="histWrap">
+        <div class="histHead">
+          <h2>История смен</h2>
+          <div class="acts">
+            <button class="btn ghost" id="btnClearHistory">Очистить</button>
+            <button class="btn ghost" id="btnHistBack">Назад</button>
+          </div>
+        </div>
+        <div class="histTotals" id="histTotals"></div>
+        <div class="histList" id="histList"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ================= ПАУЗА ================= -->
+<div id="pauseOverlay" class="hidden">
+  <h2>Перерыв</h2>
+  <div class="num" id="pauseTime">00:00</div>
+  <button class="btn primary" id="btnResume">Продолжить смену</button>
+</div>
+
+<!-- ================= ЯЩИК НАСТРОЕК ================= -->
+<div id="drawer">
+  <div class="dh">
+    <h2>Настройки</h2>
+    <button class="iconBtn" id="drawerClose" aria-label="Закрыть">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <div class="db">
+    <div class="note" id="drawerNote">Длительность и план действуют на следующую смену</div>
+    <div class="field">
+      <label>Звук</label>
+      <div class="toggles"><label class="tg"><input type="checkbox" id="dSound"><span class="sw"></span> Звук при штампе</label></div>
+    </div>
+    <div class="field">
+      <label>Вибро</label>
+      <div class="toggles"><label class="tg"><input type="checkbox" id="dHaptic"><span class="sw"></span> Вибро-отклик</label></div>
+    </div>
+    <div class="field">
+      <label>Допустимый брак, %</label>
+      <input type="number" id="dDefectLimit" min="0" max="100" step="0.1">
+    </div>
+    <div class="field">
+      <label>Порог простоя, сек</label>
+      <input type="number" id="dIdleSec" min="10" max="3600">
+    </div>
+    <div class="field">
+      <label>Операция или деталь</label>
+      <input type="text" id="dOpName" maxlength="60">
+    </div>
+    <div class="field">
+      <label>Смена</label>
+      <input type="text" id="dDur" readonly>
+      <div class="hint" id="dPlanTxt">—</div>
+    </div>
+    <button class="btn danger" id="btnResetData">Сбросить все данные</button>
+  </div>
+</div>
+
+<!-- ================= МОДАЛКА ================= -->
+<div id="modal" class="hidden">
+  <div class="box">
+    <h3 id="modalTitle">Заголовок</h3>
+    <p id="modalText">Текст</p>
+    <div class="mb">
+      <button class="btn ghost" id="modalCancel">Отмена</button>
+      <button class="btn primary" id="modalOk">ОК</button>
+    </div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+<canvas id="fx"></canvas>
+<div id="flash"></div>
+
+<script>
+'use strict';
+/* ================================================================
+   ШТАМП-КОНТРОЛЬ — логика операторской смены.
+   Спектр темпа: red — отстаёшь, amber — ниже темпа,
+   green — в темпе, blue — перегоняешь.
+   Всё хранится в localStorage, работает офлайн.
+   ================================================================ */
+
+/* ---------------- хранилище ---------------- */
+const KEY = 'stampcontrol_v1';
+const memFallback = {};
+const store = {
+  get(k){ try{ return localStorage.getItem(k); }catch(e){ return (k in memFallback) ? memFallback[k] : null; } },
+  set(k,v){ try{ localStorage.setItem(k,v); }catch(e){ memFallback[k]=v; } }
+};
+
+const DEFAULTS = {
+  settings:{ opName:'Штампованная деталь', durMin:480, plan:600, defectLimit:2, idleSec:90, sound:true, haptic:true },
+  shift:null,
+  history:[],
+  records:{ bestCycleMs:null, bestGood:0 }
+};
+
+let st = load();
+
+function load(){
+  try{
+    const raw = store.get(KEY);
+    if(!raw) return structuredClone(DEFAULTS);
+    const p = JSON.parse(raw);
+    return Object.assign(structuredClone(DEFAULTS), p, {
+      settings:Object.assign({}, DEFAULTS.settings, p.settings||{}),
+      records:Object.assign({}, DEFAULTS.records, p.records||{})
+    });
+  }catch(e){ return structuredClone(DEFAULTS); }
+}
+function save(){ try{ store.set(KEY, JSON.stringify(st)); }catch(e){} }
+
+/* ---------------- утилиты ---------------- */
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+const fmtInt = n => Math.round(n).toLocaleString('ru-RU');
+function fmtDur(ms){
+  ms = Math.max(0, ms);
+  const s = Math.floor(ms/1000), h = Math.floor(s/3600), m = Math.floor((s%3600)/60), ss = s%60;
+  const p = x => String(x).padStart(2,'0');
+  return h>0 ? h+':'+p(m)+':'+p(ss) : p(m)+':'+p(ss);
+}
+function fmtSec(ms){ return (ms/1000).toFixed(1).replace('.',','); }
+function fmtClock(ts){ const d=new Date(ts); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
+function fmtDate(ts){ const d=new Date(ts); return d.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric'}); }
+
+/* ---------------- спектр темпа ---------------- */
+/* Сравнивает выполненный процент плана с процентом прошедшего времени. */
+function paceState(elapsedMs, durMs, good, plan){
+  const timePct = clamp(durMs>0 ? elapsedMs/durMs*100 : 0, 0, 100);
+  const actPct = plan>0 ? good/plan*100 : 0;
+  const diff = actPct - timePct;
+  if(plan>0 && good>=plan) return {key:'green', diff, label:'План выполнен', pct:actPct};
+  if(diff < -8)  return {key:'red',   diff, label:'Отстаёшь',   pct:actPct};
+  if(diff < -3)  return {key:'amber', diff, label:'Ниже темпа', pct:actPct};
+  if(diff <= 8)  return {key:'green', diff, label:'В темпе',     pct:actPct};
+  return {key:'blue', diff, label:'Перегоняешь', pct:actPct};
+}
+const PACE_RGB = {red:'229,72,77', amber:'221,155,58', green:'76,195,138', blue:'76,141,255'};
+function paceSign(diff){ return (diff>=0?'+':'−') + Math.abs(Math.round(diff)) + '%'; }
+
+/* ---------------- звук и вибро ---------------- */
+let AC = null;
+function audio(){
+  if(!st.settings.sound) return null;
+  try{
+    if(!AC) AC = new (window.AudioContext||window.webkitAudioContext)();
+    if(AC.state==='suspended') AC.resume();
+    return AC;
+  }catch(e){ return null; }
+}
+function beep(freq, dur, type, vol, when){
+  const ctx = audio(); if(!ctx) return;
+  const t0 = ctx.currentTime + (when||0);
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type||'square'; o.frequency.setValueAtTime(freq, t0);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol||0.14, t0+0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0+(dur||0.06));
+  o.connect(g); g.connect(ctx.destination);
+  o.start(t0); o.stop(t0+(dur||0.06)+0.03);
+}
+const sStamp = ()=>{ beep(1150,0.055,'square',0.13); beep(1720,0.04,'sine',0.07,0.015); };
+const sBad   = ()=>{ beep(190,0.22,'sawtooth',0.18); beep(140,0.26,'sawtooth',0.14,0.04); };
+const sUndo  = ()=>{ beep(680,0.06,'triangle',0.11); beep(430,0.08,'triangle',0.09,0.05); };
+const sWarn  = ()=>{ beep(440,0.1,'square',0.12); beep(440,0.1,'square',0.12,0.16); };
+const sWin   = ()=>{ [523,659,784,1047].forEach((f,i)=>beep(f,0.13,'triangle',0.13,i*0.1)); };
+const sClick = ()=>{ beep(880,0.04,'sine',0.09); };
+function vibrate(ms){ if(st.settings.haptic && navigator.vibrate){ try{ navigator.vibrate(ms); }catch(e){} } }
+
+/* ---------------- тосты ---------------- */
+function toast(msg, cls, ms){
+  const el = document.createElement('div');
+  el.className = 'toast ' + (cls||'');
+  el.textContent = msg;
+  $('toasts').appendChild(el);
+  setTimeout(()=>{ el.style.transition='opacity .3s, transform .3s'; el.style.opacity='0'; el.style.transform='translateY(8px)'; setTimeout(()=>el.remove(),320); }, ms||2400);
+}
+
+/* ---------------- модалка ---------------- */
+function confirmDlg(title, text, okLabel){
+  return new Promise(res=>{
+    $('modalTitle').textContent = title;
+    $('modalText').textContent = text;
+    $('modalOk').textContent = okLabel || 'ОК';
+    $('modal').classList.remove('hidden');
+    const done = v=>{ $('modal').classList.add('hidden'); $('modalOk').onclick=null; $('modalCancel').onclick=null; res(v); };
+    $('modalOk').onclick = ()=>done(true);
+    $('modalCancel').onclick = ()=>done(false);
+  });
+}
+
+/* ---------------- конфетти (после выполнения плана) ---------------- */
+const fx = $('fx'), fxc = fx.getContext('2d');
+let parts = [], fxRAF = 0;
+function fitFx(){ fx.width = innerWidth*devicePixelRatio; fx.height = innerHeight*devicePixelRatio; fxc.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0); }
+addEventListener('resize', fitFx); fitFx();
+function confetti(n){
+  /* цвета только из палитры: зелёный, синий, янтарный, светлый */
+  const colors=['#4cc38a','#4c8dff','#dd9b3a','#eef0f5'];
+  for(let i=0;i<(n||120);i++){
+    parts.push({x:innerWidth*(0.25+Math.random()*0.5), y:-16-Math.random()*100,
+      vx:(Math.random()-.5)*5, vy:2.5+Math.random()*4,
+      s:6+Math.random()*7, r:Math.random()*Math.PI, vr:(Math.random()-.5)*.28,
+      c:colors[(Math.random()*colors.length)|0], life:1});
+  }
+  if(!fxRAF) fxRAF = requestAnimationFrame(fxLoop);
+}
+function fxLoop(){
+  fxc.clearRect(0,0,innerWidth,innerHeight);
+  parts = parts.filter(p=>p.life>0 && p.y<innerHeight+40);
+  for(const p of parts){
+    p.x+=p.vx; p.y+=p.vy; p.r+=p.vr; p.vy+=0.06; p.life-=0.004;
+    fxc.save(); fxc.translate(p.x,p.y); fxc.rotate(p.r);
+    fxc.globalAlpha = Math.max(0,Math.min(1,p.life*1.6));
+    fxc.fillStyle = p.c; fxc.fillRect(-p.s/2,-p.s/2,p.s,p.s*0.62);
+    fxc.restore();
+  }
+  if(parts.length) fxRAF = requestAnimationFrame(fxLoop);
+  else { fxRAF=0; fxc.clearRect(0,0,innerWidth,innerHeight); }
+}
+function flashRed(){
+  const f = $('flash');
+  f.className=''; void f.offsetWidth;
+  f.className = 'go';
+}
+
+/* ================================================================
+   СОСТОЯНИЕ СМЕНЫ
+   ================================================================ */
+function newShift(){
+  const now = Date.now();
+  return {
+    startedAt: now, pauseStart:null, pausedAccum:0,
+    actions:[],
+    lastStampAt: now,
+    idleMs: 0, lastTickAt: now,
+    planHit:false, finishedAt:null,
+    lastPaceKey:null,
+    opName: st.settings.opName,
+    plan: st.settings.plan,
+    durMin: st.settings.durMin
+  };
+}
+const S = ()=>st.shift;
+
+function wallElapsed(s, now){
+  now = now || Date.now();
+  const end = s.pauseStart || now;
+  return end - s.startedAt - s.pausedAccum;
+}
+function goodCount(s){ let n=0; for(const a of s.actions) if(a.k==='g') n++; return n; }
+function badCount(s){ let n=0; for(const a of s.actions) if(a.k==='b') n++; return n; }
+function isPaused(s){ return !!s.pauseStart; }
+
+function cycles(s){
+  const out=[], cap = st.settings.idleSec*1000;
+  let prev=null;
+  for(const a of s.actions){
+    if(a.k!=='g') continue;
+    if(prev!==null){ const d=a.ts-prev; if(d>150 && d<=cap) out.push(d); }
+    prev=a.ts;
+  }
+  return out;
+}
+function idleTotal(s, now){
+  now = now || Date.now();
+  const cap = st.settings.idleSec*1000;
+  let idle = s.idleMs, prev = s.lastStampAt;
+  const end = s.pauseStart || now;
+  if(end > prev){
+    const gap = end - prev;
+    if(gap > cap) idle += gap - cap;
+  }
+  return idle;
+}
+
+/* ================================================================
+   РЕНДЕР
+   ================================================================ */
+function showView(name){
+  for(const v of ['viewSetup','viewShift','viewSummary','viewHistory'])
+    $(v).classList.toggle('hidden', v!=='view'+name[0].toUpperCase()+name.slice(1));
+  $('btnGear').style.display = (name==='history') ? 'none' : '';
+  const m = document.querySelector('main'); if(m) m.scrollTop = 0;
+}
+
+function currentPace(now){
+  const s = S(); if(!s) return null;
+  return paceState(wallElapsed(s, now), s.durMin*60000, goodCount(s), s.plan);
+}
+
+function renderHeader(now){
+  const s = S();
+  $('opNameHeader').textContent = s ? s.opName : st.settings.opName;
+  const chip = $('statusChip'), txt = $('statusChipTxt');
+  chip.className = '';
+  if(!s){
+    txt.textContent = 'Смена не начата';
+  } else if(isPaused(s)){
+    chip.classList.add('s-amber'); txt.textContent = 'Перерыв';
+  } else {
+    const p = currentPace(now);
+    if(p){
+      chip.classList.add('s-'+p.key);
+      txt.textContent = p.key==='red' ? 'Отстаёшь — смена идёт' : p.label;
+    }
+  }
+}
+
+function renderSetup(){
+  const S1 = st.settings;
+  $('inOpName').value = S1.opName;
+  $('inDurH').value = Math.floor(S1.durMin/60);
+  $('inDurM').value = S1.durMin%60;
+  $('inPlan').value = S1.plan;
+  $('inRate').value = Math.max(1, Math.round(S1.plan/(S1.durMin/60)));
+  $('inDefectLimit').value = S1.defectLimit;
+  $('inIdleSec').value = S1.idleSec;
+  $('tgSound').checked = S1.sound;
+  $('tgHaptic').checked = S1.haptic;
+  document.querySelectorAll('#durChips .chip').forEach(c=>{
+    c.classList.toggle('on', +c.dataset.min === S1.durMin);
+  });
+}
+
+function drawSpark(){
+  const cv = $('spark'), ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  ctx.clearRect(0,0,W,H);
+  const s = S(); if(!s) return;
+  const cs = cycles(s).slice(-30);
+  $('sparkInfo').textContent = cs.length>1 ? ('средний за окно '+fmtSec(cs.reduce((a,b)=>a+b,0)/cs.length)+' c') : '\u00A0';
+  if(cs.length<2){
+    ctx.fillStyle='#7a8296'; ctx.font='400 15px system-ui'; ctx.textAlign='center';
+    ctx.fillText('график такта появится после двух штампов', W/2, H/2+5);
+    return;
+  }
+  const mn = Math.min(...cs)*0.92, mx = Math.max(...cs)*1.06, span = Math.max(1, mx-mn);
+  const bw = W/cs.length;
+  const best = Math.min(...cs);
+  /* muted grid */
+  ctx.strokeStyle='rgba(238,240,245,.06)'; ctx.lineWidth=1;
+  for(let gy=0; gy<H; gy+=36){ ctx.beginPath(); ctx.moveTo(0,gy+.5); ctx.lineTo(W,gy+.5); ctx.stroke(); }
+  for(let i=0;i<cs.length;i++){
+    const v = cs[i];
+    const norm = 1-(v-mn)/span;
+    const h = 14 + norm*(H-34);
+    const x = i*bw+2, y = H-h-8;
+    /* нейтральные ступени, быстрый такт — светлее */
+    const isBest = v===best;
+    ctx.fillStyle = isBest ? '#eef0f5' : 'rgba(122,130,150,.55)';
+    roundRect(ctx, x, y, Math.max(4,bw-5), h, 3); ctx.fill();
+    if(isBest){
+      ctx.fillStyle='#a3a9b8'; ctx.font='500 11px system-ui'; ctx.textAlign='center';
+      ctx.fillText('рекорд', x+(bw-5)/2, y-4);
+    }
+  }
+}
+function roundRect(ctx,x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+
+function renderShift(now){
+  const s = S(); if(!s) return;
+  now = now || Date.now();
+  const good = goodCount(s), bad = badCount(s), total = good+bad;
+  const plan = s.plan;
+  const el = wallElapsed(s, now);
+  const durMs = s.durMin*60000;
+
+  /* --- спектр темпа --- */
+  const pace = paceState(el, durMs, good, plan);
+  document.documentElement.style.setProperty('--pace', 'rgb('+PACE_RGB[pace.key]+')');
+
+  /* предупреждение при переходе в красный */
+  if(!isPaused(s) && s.lastPaceKey && s.lastPaceKey!=='red' && pace.key==='red'){
+    toast('Темп ниже нормы: '+paceSign(pace.diff)+' к плану', 'red', 3200);
+    sWarn(); vibrate([40,60,40]);
+  }
+  s.lastPaceKey = pace.key;
+
+  /* --- прогресс --- */
+  const gc = $('goodCount');
+  if(gc.textContent !== fmtInt(good)) { gc.textContent = fmtInt(good); gc.classList.remove('bump'); void gc.offsetWidth; gc.classList.add('bump'); }
+  $('planCount').textContent = fmtInt(plan);
+  const pct = pace.pct;
+  $('pctText').textContent = (Math.round(pct*10)/10).toString().replace('.',',')+'%';
+  $('progressFill').style.transform = 'scaleX(' + clamp(pct,0,100)/100 + ')';
+  const timePct = clamp(el/durMs*100, 0, 100);
+  const barEl = document.querySelector('.z-progress .bar');
+  if(barEl) $('normMarker').style.transform = 'translateX(' + Math.round(barEl.offsetWidth * timePct/100) + 'px)';
+  $('timePct').textContent = Math.round(timePct)+'%';
+  $('leftCount').textContent = fmtInt(Math.max(0, plan-good));
+
+  const badge = $('paceBadge');
+  badge.className = 'p-'+pace.key;
+  if(good>=plan) badge.textContent = 'План выполнен';
+  else if(pace.key==='red') badge.textContent = 'Отстаёшь ' + paceSign(pace.diff);
+  else if(pace.key==='amber') badge.textContent = 'Ниже темпа ' + paceSign(pace.diff);
+  else if(pace.key==='blue') badge.textContent = 'Перегоняешь ' + paceSign(pace.diff);
+  else badge.textContent = 'В темпе ' + paceSign(pace.diff);
+
+  /* --- прогноз --- */
+  const elapsedH = Math.max(el, 1000)/3600000;
+  const rate = good/elapsedH;
+  const projection = rate*(durMs/3600000);
+  const ok = projection >= plan || good>=plan;
+  const fb = $('forecastBadge');
+  fb.className = 'forecastBadge '+(ok?'ok':'no');
+  fb.textContent = ok ? 'Успеваю' : 'Не успеваю';
+  $('forecastVal').textContent = fmtInt(projection)+' шт';
+  const remainH = Math.max(0, (durMs-el)/3600000);
+  const need = remainH>0 && good<plan ? Math.ceil((plan-good)/remainH) : 0;
+  $('needRate').textContent = (good>=plan ? '—' : fmtInt(need)+' шт/ч');
+  $('curRate').textContent = fmtInt(rate)+' шт/ч';
+  let eta = '—', etaCls = 'green';
+  if(good>=plan) eta='выполнен';
+  else if(rate>0){
+    const etaTs = now + (plan-good)/rate*3600000;
+    eta = fmtClock(etaTs);
+    if(etaTs > s.startedAt + durMs + s.pausedAccum){ eta = 'позже дедлайна'; etaCls='red'; }
+  }
+  $('etaTime').textContent = eta;
+  $('etaTime').className = 'v num '+etaCls;
+
+  /* --- время --- */
+  const left = durMs - el;
+  const tl = $('timeLeft');
+  if(left >= 0){
+    tl.textContent = fmtDur(left);
+    tl.className = 'timeBig num'+(left < 10*60000 ? ' warn':'');
+    $('overtimeBox').classList.add('hidden');
+  }else{
+    tl.textContent = '00:00:00'; tl.className='timeBig num over';
+    $('overtimeBox').classList.remove('hidden');
+    $('overtimeVal').textContent = fmtDur(-left);
+  }
+  $('timeElapsed').textContent = fmtDur(el);
+  $('deadlineTime').textContent = fmtClock(s.startedAt + durMs + s.pausedAccum);
+
+  /* --- такт --- */
+  const cs = cycles(s);
+  $('cycLast').textContent = cs.length ? fmtSec(cs[cs.length-1]) : '—';
+  $('cycAvg').textContent = cs.length ? fmtSec(cs.reduce((a,b)=>a+b,0)/cs.length) : '—';
+  $('cycBest').textContent = cs.length ? fmtSec(Math.min(...cs)) : '—';
+
+  /* --- брак --- */
+  const bp = total>0 ? bad/total*100 : 0;
+  const bpEl = $('badPct');
+  bpEl.textContent = (Math.round(bp*10)/10).toString().replace('.',',')+'%';
+  const lim = st.settings.defectLimit;
+  bpEl.className = 'num'+(bp>lim ? ' bad' : (bp > lim*0.6 ? ' warn':''));
+  const bs = $('badState');
+  if(bp>lim){ bs.textContent='Лимит превышен'; bs.className='bad'; }
+  else if(bp > lim*0.6 && total>=5){ bs.textContent='Близко к лимиту'; bs.className='warn'; }
+  else { bs.textContent='Норма'; bs.className='ok'; }
+  $('badCount').textContent = fmtInt(bad);
+  $('totalCount').textContent = fmtInt(total);
+  $('defLimitTxt').textContent = String(lim).replace('.',',')+'%';
+
+  /* --- простой --- */
+  const gap = (s.pauseStart || now) - s.lastStampAt;
+  const over = gap - st.settings.idleSec*1000;
+  const banner = $('idleBanner');
+  if(!isPaused(s) && over > 0){
+    banner.classList.remove('hidden');
+    $('idleTime').textContent = fmtDur(over);
+  } else banner.classList.add('hidden');
+
+  /* --- часы в шапке --- */
+  $('topTime').textContent = fmtDur(el);
+  $('topTimeLbl').textContent = left>=0 ? ('осталось '+fmtDur(left)) : 'переработка';
+  renderHeader(now);
+}
+
+function renderSummary(){
+  const h = st.history[st.history.length-1];
+  if(!h) return;
+  const win = h.pct>=100, close = h.pct>=85;
+  $('sumBadgeTxt').textContent = win ? 'План выполнен' : 'Смена завершена';
+  $('sumBadge').querySelector('.lamp').style.background = win ? 'var(--green)' : (close ? 'var(--amber)' : 'var(--red)');
+  $('sumTitle').textContent = 'Итоги смены';
+  $('sumSub').textContent = h.opName + ' · ' + fmtDate(h.startedAt) + ' · ' + fmtClock(h.startedAt)+'–'+fmtClock(h.endedAt);
+  const p = $('sumPct');
+  p.textContent = (Math.round(h.pct*10)/10).toString().replace('.',',')+'%';
+  p.className = 'sumPct num '+(win?'win':(close?'':'lose'));
+
+  const cells = [
+    ['Готово', fmtInt(h.good)+' <small>шт</small>'],
+    ['План', fmtInt(h.plan)+' <small>шт</small>'],
+    ['Брак', fmtInt(h.bad)+' <small>шт · '+h.badPct.toString().replace('.',',')+'%</small>'],
+    ['Средний такт', fmtSec(h.avgMs)+' <small>с</small>'],
+    ['Лучший такт', fmtSec(h.bestMs)+' <small>с</small>'],
+    ['Простой', Math.round(h.idleMs/60000)+' <small>мин</small>'],
+    ['Длительность', fmtDur(h.durationMs)],
+    ['Выработка', fmtInt(h.good/(h.durationMs/3600000))+' <small>шт/ч</small>']
+  ];
+  $('sumGrid').innerHTML = cells.map(c=>'<div class="sumCell"><div class="l">'+c[0]+'</div><div class="v num">'+c[1]+'</div></div>').join('');
+}
+
+function renderHistory(){
+  const H = st.history;
+  const list = $('histList');
+  if(!H.length){
+    list.innerHTML = '<div class="empty">Пока ни одной смены. Первая смена появится здесь после завершения</div>';
+    $('histTotals').innerHTML = '';
+    return;
+  }
+  const totGood = H.reduce((a,h)=>a+h.good,0);
+  const totBad = H.reduce((a,h)=>a+h.bad,0);
+  const totPlan = H.reduce((a,h)=>a+h.plan,0);
+  const bestAll = Math.min(...H.filter(h=>h.bestMs>0).map(h=>h.bestMs).concat([Infinity]));
+  $('histTotals').innerHTML = [
+    ['Смен', H.length],
+    ['Деталей', fmtInt(totGood)],
+    ['Планов', fmtInt(totPlan)],
+    ['Брак', (totGood+totBad? (totBad/(totGood+totBad)*100):0).toFixed(1).replace('.',',')+'%'],
+    ['Рекорд такта', bestAll===Infinity?'—':fmtSec(bestAll)+' c']
+  ].map(c=>'<div class="sumCell"><div class="l">'+c[0]+'</div><div class="v num">'+c[1]+'</div></div>').join('');
+
+  list.innerHTML = H.slice().reverse().map(h=>{
+    const rec = st.records.bestCycleMs && h.bestMs>0 && Math.abs(h.bestMs-st.records.bestCycleMs)<1;
+    return '<div class="hRow">'+
+      '<div class="date"><div class="d">'+fmtDate(h.startedAt)+'</div><div class="t">'+fmtClock(h.startedAt)+'–'+fmtClock(h.endedAt)+' · '+fmtDur(h.durationMs)+'</div></div>'+
+      '<div class="mini"><div class="bar2"><i style="width:'+clamp(h.pct,0,100)+'%"></i></div>'+
+        '<div class="cap"><span>'+h.opName+'</span><span><b>'+Math.round(h.pct)+'%</b> плана</span></div></div>'+
+      '<div class="st">'+
+        '<div class="s"><div class="n num">'+fmtInt(h.good)+'</div><div class="k">готово</div></div>'+
+        '<div class="s"><div class="n num" style="color:'+(h.badPct>st.settings.defectLimit?'var(--red)':'var(--green)')+'">'+h.badPct.toFixed(1).replace('.',',')+'%</div><div class="k">брак</div></div>'+
+        '<div class="s'+(rec?' rec':'')+'"><div class="n num">'+(h.bestMs>0?fmtSec(h.bestMs):'—')+(rec?' ★':'')+'</div><div class="k">лучший</div></div>'+
+      '</div></div>';
+  }).join('');
+}
+
+function renderAll(){
+  renderHeader();
+  if(!$('viewSetup').classList.contains('hidden')) renderSetup();
+  if(!$('viewShift').classList.contains('hidden')){ renderShift(); drawSpark(); }
+  if(!$('viewSummary').classList.contains('hidden')) renderSummary();
+  if(!$('viewHistory').classList.contains('hidden')) renderHistory();
+}
+
+/* ================================================================
+   ДЕЙСТВИЯ
+   ================================================================ */
+function floatLabel(target, text, bad){
+  const r = target.getBoundingClientRect();
+  const el = document.createElement('div');
+  el.className = 'float1'+(bad?' bad':'');
+  el.textContent = text;
+  el.style.left = (r.left + r.width/2 - 16)+'px';
+  el.style.top = (r.top + r.height*0.26)+'px';
+  document.body.appendChild(el);
+  setTimeout(()=>el.remove(), 900);
+}
+function ripple(target){
+  const r = document.createElement('span');
+  r.className='ripple';
+  target.appendChild(r);
+  setTimeout(()=>r.remove(), 500);
+}
+
+let lastAct = 0;
+function doStamp(){
+  const s = S(); if(!s || isPaused(s)) return;
+  const now = Date.now();
+  if(now - lastAct < 350) return;
+  lastAct = now;
+
+  s.actions.push({k:'g', ts:now});
+  s.lastStampAt = now;
+  const good = goodCount(s);
+
+  const btn = $('btnStamp');
+  btn.classList.remove('hit'); void btn.offsetWidth; btn.classList.add('hit');
+  ripple(btn); floatLabel(btn, '+1', false);
+  sStamp(); vibrate(18);
+
+  const cs = cycles(s);
+  if(cs.length>=2){
+    const best = Math.min(...cs);
+    if(!st.records.bestCycleMs || best < st.records.bestCycleMs){
+      const wasOld = st.records.bestCycleMs;
+      st.records.bestCycleMs = best;
+      if(wasOld && best < wasOld-200){
+        toast('Новый рекорд такта — '+fmtSec(best)+' c', 'gold', 2600);
+        beep(1400,0.09,'triangle',0.13); beep(1800,0.1,'triangle',0.12,0.09);
+      }
+    }
+  }
+
+  if(!s.planHit && good >= s.plan){
+    s.planHit = true;
+    st.records.bestGood = Math.max(st.records.bestGood||0, good);
+    toast('План выполнен — '+fmtInt(good)+' шт', 'gold', 3200);
+    confetti(200); sWin(); vibrate([40,60,40]);
+  }
+  save(); renderShift(); drawSpark();
+}
+
+function doDefect(){
+  const s = S(); if(!s || isPaused(s)) return;
+  const now = Date.now();
+  if(now - lastAct < 350) return;
+  lastAct = now;
+
+  s.actions.push({k:'b', ts:now});
+  s.lastStampAt = now;
+
+  floatLabel($('btnDefect'), '+1', true);
+  ripple($('btnDefect'));
+  sBad(); vibrate([50,40,50]); flashRed();
+
+  const total = goodCount(s)+badCount(s);
+  const bp = total>0 ? badCount(s)/total*100 : 0;
+  if(bp > st.settings.defectLimit){
+    toast('Брак '+bp.toFixed(1).replace('.',',')+'% — лимит превышен', 'red', 2800);
+  }
+  save(); renderShift();
+}
+
+function doUndo(){
+  const s = S(); if(!s || !s.actions.length) return;
+  const a = s.actions.pop();
+  s.lastStampAt = s.actions.length ? Math.max(...s.actions.map(x=>x.ts)) : s.startedAt;
+  s.planHit = goodCount(s) >= s.plan;
+  sUndo(); vibrate(25);
+  toast(a.k==='g' ? 'Отменён последний штамп' : 'Отменён последний брак', '', 1500);
+  save(); renderShift(); drawSpark();
+}
+
+function doPause(){
+  const s = S(); if(!s || isPaused(s)) return;
+  s.pauseStart = Date.now();
+  save(); renderHeader(); renderShift();
+  $('pauseOverlay').classList.remove('hidden');
+  sClick(); vibrate(30);
+}
+function doResume(){
+  const s = S(); if(!s || !isPaused(s)) return;
+  const now = Date.now();
+  s.pausedAccum += now - s.pauseStart;
+  s.pauseStart = null;
+  s.lastStampAt = now;
+  s.lastTickAt = now;
+  save();
+  $('pauseOverlay').classList.add('hidden');
+  renderHeader(); renderShift();
+  sClick(); vibrate(30);
+}
+
+async function doFinish(){
+  const s = S(); if(!s) return;
+  const ok = await confirmDlg('Завершить смену?',
+    'Готово: '+fmtInt(goodCount(s))+' шт, брак: '+fmtInt(badCount(s))+' шт. Статистика сохранится в истории.',
+    'Завершить');
+  if(!ok) return;
+  finishShift();
+}
+
+function finishShift(){
+  const s = S(); if(!s) return;
+  if(isPaused(s)){ s.pausedAccum += Date.now()-s.pauseStart; s.pauseStart=null; }
+  const now = Date.now();
+  const good = goodCount(s), bad = badCount(s), total = good+bad;
+  const cs = cycles(s);
+  const durationMs = wallElapsed(s, now);
+  const rec = {
+    id: 'sh_'+now,
+    opName: s.opName,
+    startedAt: s.startedAt, endedAt: now, durationMs,
+    plan: s.plan, good, bad,
+    badPct: total? (bad/total*100) : 0,
+    pct: s.plan? good/s.plan*100 : 0,
+    avgMs: cs.length ? cs.reduce((a,b)=>a+b,0)/cs.length : 0,
+    bestMs: cs.length ? Math.min(...cs) : 0,
+    idleMs: idleTotal(s, now)
+  };
+  st.history.push(rec);
+  if(st.history.length>200) st.history = st.history.slice(-200);
+  st.shift = null;
+  save();
+  showView('summary');
+  renderSummary(); renderHeader();
+  if(rec.pct>=100){ confetti(180); sWin(); } else { sClick(); }
+}
+
+function startShift(){
+  readSetupForm();
+  const S1 = st.settings;
+  if(!S1.opName.trim()) S1.opName = 'Деталь';
+  if(!(S1.plan>0)) S1.plan = 100;
+  if(!(S1.durMin>0)) S1.durMin = 480;
+  st.shift = newShift();
+  save();
+  showView('shift');
+  renderHeader(); renderShift(); drawSpark();
+  toast('Смена началась', 'blue', 2000);
+  sClick();
+}
+
+/* ================================================================
+   ФОРМА НАСТРОЕК
+   ================================================================ */
+function readSetupForm(){
+  const S1 = st.settings;
+  S1.opName = ($('inOpName').value||'').trim() || 'Деталь';
+  const h = clamp(parseInt($('inDurH').value,10)||0, 0, 48);
+  const m = clamp(parseInt($('inDurM').value,10)||0, 0, 59);
+  S1.durMin = Math.max(1, h*60+m);
+  S1.plan = Math.max(1, parseInt($('inPlan').value,10)||1);
+  S1.defectLimit = Math.max(0, parseFloat(String($('inDefectLimit').value).replace(',','.'))||0);
+  S1.idleSec = Math.max(10, parseInt($('inIdleSec').value,10)||90);
+  S1.sound = $('tgSound').checked;
+  S1.haptic = $('tgHaptic').checked;
+}
+function linkRate(src){
+  const durH = (clamp(parseInt($('inDurH').value,10)||0,0,48) + clamp(parseInt($('inDurM').value,10)||0,0,59)/60) || 1;
+  if(src==='rate'){ $('inPlan').value = Math.max(1, Math.round((parseInt($('inRate').value,10)||0)*durH)); }
+  else { $('inRate').value = Math.max(1, Math.round((parseInt($('inPlan').value,10)||0)/durH)); }
+}
+
+function openDrawer(){
+  const S1 = st.settings;
+  $('dSound').checked = S1.sound;
+  $('dHaptic').checked = S1.haptic;
+  $('dDefectLimit').value = S1.defectLimit;
+  $('dIdleSec').value = S1.idleSec;
+  $('dOpName').value = S1.opName;
+  const s = S();
+  $('dDur').value = (s? s.durMin : S1.durMin) + ' мин · план ' + fmtInt(s? s.plan : S1.plan) + ' шт';
+  $('drawerNote').textContent = s
+    ? 'Смена идёт — длительность и план действуют для текущей смены. Остальное можно менять на лету.'
+    : 'Настройки применяются к следующей смене.';
+  $('drawer').classList.add('open');
+}
+function closeDrawer(){
+  const S1 = st.settings;
+  S1.sound = $('dSound').checked;
+  S1.haptic = $('dHaptic').checked;
+  S1.defectLimit = Math.max(0, parseFloat(String($('dDefectLimit').value).replace(',','.'))||0);
+  S1.idleSec = Math.max(10, parseInt($('dIdleSec').value,10)||90);
+  S1.opName = ($('dOpName').value||'').trim() || S1.opName;
+  const s = S(); if(s) s.opName = S1.opName;
+  save();
+  $('drawer').classList.remove('open');
+  renderHeader();
+  if(!$('viewShift').classList.contains('hidden')) renderShift();
+}
+
+/* ================================================================
+   ЭКСПОРТ
+   ================================================================ */
+function reportText(h){
+  const lines = [
+    'ОТЧЁТ ПО СМЕНЕ · Штамп-Контроль',
+    'Операция: '+h.opName,
+    'Дата: '+fmtDate(h.startedAt)+'  '+fmtClock(h.startedAt)+'–'+fmtClock(h.endedAt),
+    'Длительность: '+fmtDur(h.durationMs),
+    '------------------------------------',
+    'План: '+fmtInt(h.plan)+' шт',
+    'Готово: '+fmtInt(h.good)+' шт ('+Math.round(h.pct)+'% выполнения)',
+    'Брак: '+fmtInt(h.bad)+' шт ('+h.badPct.toFixed(1).replace('.',',')+'%)',
+    'Средний такт: '+(h.avgMs?fmtSec(h.avgMs):'—')+' c',
+    'Лучший такт: '+(h.bestMs?fmtSec(h.bestMs):'—')+' c',
+    'Простой: '+Math.round(h.idleMs/60000)+' мин',
+    'Выработка: '+fmtInt(h.good/(h.durationMs/3600000))+' шт/ч'
+  ];
+  return lines.join('\n');
+}
+function exportCsv(){
+  const h = st.history[st.history.length-1]; if(!h) return;
+  const head = 'Дата;Начало;Конец;Операция;План;Готово;Брак;Брак %;Выполнение %;Средний такт с;Лучший такт с;Простой мин;Длительность';
+  const row = [fmtDate(h.startedAt), fmtClock(h.startedAt), fmtClock(h.endedAt), h.opName,
+    h.plan, h.good, h.bad, h.badPct.toFixed(1), h.pct.toFixed(1),
+    h.avgMs?(h.avgMs/1000).toFixed(1):'', h.bestMs?(h.bestMs/1000).toFixed(1):'',
+    Math.round(h.idleMs/60000), fmtDur(h.durationMs)].join(';');
+  const csv = '\uFEFF'+head+'\n'+row+'\n';
+  try{
+    const blob = new Blob([csv], {type:'text/csv;charset=utf-8'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'Смена_'+new Date(h.startedAt).toISOString().slice(0,10)+'.csv';
+    document.body.appendChild(a); a.click();
+    setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    toast('CSV сохранён', 'blue', 2000);
+  }catch(e){ copyText(csv); }
+}
+function copyText(t){
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t).then(()=>toast('Отчёт скопирован', 'blue', 2000), ()=>fallbackCopy(t));
+  } else fallbackCopy(t);
+}
+function fallbackCopy(t){
+  try{
+    const ta = document.createElement('textarea');
+    ta.value = t; ta.style.position='fixed'; ta.style.opacity='0';
+    document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+    toast('Отчёт скопирован', 'blue', 2000);
+  }catch(e){ toast('Не удалось скопировать', 'red', 2400); }
+}
+
+/* ================================================================
+   СОБЫТИЯ
+   ================================================================ */
+let histBack = 'setup';
+function bind(){
+  $('btnStart').onclick = ()=>{ sClick(); startShift(); };
+  $('btnStamp').addEventListener('click', doStamp);
+  $('btnStamp').addEventListener('contextmenu', e=>e.preventDefault());
+  $('btnDefect').addEventListener('click', doDefect);
+  $('btnDefect').addEventListener('contextmenu', e=>e.preventDefault());
+  $('btnUndo').onclick = doUndo;
+  $('btnPause').onclick = doPause;
+  $('btnResume').onclick = doResume;
+  $('btnFinish').onclick = doFinish;
+  $('btnGear').onclick = ()=>{ sClick(); openDrawer(); };
+  $('drawerClose').onclick = closeDrawer;
+
+  $('btnHistoryFromSetup').onclick = ()=>{ histBack='setup'; showView('history'); renderHistory(); };
+  $('btnHistoryFromSum').onclick = ()=>{ histBack='summary'; showView('history'); renderHistory(); };
+  $('btnHistBack').onclick = ()=>{ showView(histBack); renderAll(); };
+  $('btnNewShift').onclick = ()=>{ showView('setup'); renderSetup(); };
+  $('btnCsv').onclick = exportCsv;
+  $('btnCopy').onclick = ()=>{ const h=st.history[st.history.length-1]; if(h) copyText(reportText(h)); };
+
+  $('btnClearHistory').onclick = async ()=>{
+    const ok = await confirmDlg('Очистить историю?', 'Все записи о сменах будут удалены.', 'Удалить');
+    if(ok){ st.history=[]; save(); renderHistory(); toast('История очищена', '', 1800); }
+  };
+  $('btnResetData').onclick = async ()=>{
+    const ok = await confirmDlg('Сбросить все данные?', 'Настройки, история и текущая смена будут удалены.', 'Сбросить');
+    if(ok){
+      st = structuredClone(DEFAULTS); save();
+      $('drawer').classList.remove('open');
+      showView('setup'); renderSetup(); renderHeader();
+      toast('Данные сброшены', '', 1800);
+    }
+  };
+  $('btnAbout').onclick = ()=>{
+    confirmDlg('Как это работает',
+      '1. Задай длительность смены, план и допустимый брак. 2. Жми Штамп на каждую готовую деталь — приложение считает такт и темп. 3. Кнопка Брак фиксирует брак и процент. 4. Лампа темпа показывает: красный — отстаёшь, жёлтый — ниже темпа, зелёный — в темпе, синий — перегоняешь. 5. В конце заверши смену — отчёт, CSV и история.',
+      'Понятно');
+  };
+
+  ['inOpName','inDurH','inDurM','inPlan','inDefectLimit','inIdleSec'].forEach(id=>{
+    $(id).addEventListener('input', ()=>{
+      readSetupForm();
+      if(id==='inDurH' || id==='inDurM') linkRate('plan');
+      save();
+      document.querySelectorAll('#durChips .chip').forEach(c=>c.classList.toggle('on', +c.dataset.min===st.settings.durMin));
+    });
+  });
+  $('inPlan').addEventListener('input', ()=>linkRate('plan'));
+  $('inRate').addEventListener('input', ()=>linkRate('rate'));
+  $('tgSound').addEventListener('change', ()=>{ readSetupForm(); save(); if(st.settings.sound) sClick(); });
+  $('tgHaptic').addEventListener('change', ()=>{ readSetupForm(); save(); vibrate(30); });
+  document.querySelectorAll('#durChips .chip').forEach(c=>{
+    c.onclick = ()=>{
+      const min = +c.dataset.min;
+      $('inDurH').value = Math.floor(min/60); $('inDurM').value = min%60;
+      readSetupForm(); linkRate('plan'); save();
+      document.querySelectorAll('#durChips .chip').forEach(x=>x.classList.toggle('on', x===c));
+      sClick();
+    };
+  });
+
+  addEventListener('keydown', e=>{
+    if(e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+    if($('viewShift').classList.contains('hidden')) return;
+    if(e.code==='Space'){
+      e.preventDefault();
+      if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      if(!e.repeat) doStamp();
+    } else if(e.key==='b' || e.key==='и' || e.key==='B'){
+      e.preventDefault();
+      if(!e.repeat) doDefect();
+    } else if(e.key==='p' || e.key==='з'){
+      e.preventDefault();
+      const s=S(); if(s){ isPaused(s)?doResume():doPause(); }
+    }
+  });
+
+  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden){ renderAll(); } });
+}
+
+/* ================================================================
+   ТАКТ ЧАСОВ
+   ================================================================ */
+function tick(){
+  const s = S();
+  if(s && !isPaused(s) && !$('viewShift').classList.contains('hidden')){
+    const now = Date.now();
+    const dt = now - (s.lastTickAt||now);
+    s.lastTickAt = now;
+    const gap = now - s.lastStampAt;
+    if(gap > st.settings.idleSec*1000) s.idleMs += Math.min(dt, 5000);
+    renderShift(now);
+    if((Date.now()/1000|0) % 5 === 0){ drawSpark(); save(); }
+  }
+  if(s && isPaused(s)){
+    $('pauseTime').textContent = fmtDur(Date.now()-s.pauseStart);
+    renderHeader();
+  }
+  if(!s) renderHeader();
+}
+
+/* ================================================================
+   СТАРТ
+   ================================================================ */
+function boot(){
+  bind();
+  if(st.shift && st.shift.finishedAt){ st.shift=null; save(); }
+  if(st.shift){
+    showView('shift');
+    renderHeader(); renderShift(); drawSpark();
+    toast('Смена восстановлена', 'blue', 2000);
+    if(isPaused(st.shift)) $('pauseOverlay').classList.remove('hidden');
+  }else{
+    showView('setup');
+    renderSetup(); renderHeader();
+  }
+  setInterval(tick, 500);
+}
+boot();
+
+/* хук для тестов и консоли */
+window.StampControl = { paceState, cycles, reportText };
+</script>
+</body>
+</html>
