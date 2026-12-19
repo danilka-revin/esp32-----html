@@ -113,6 +113,10 @@ OUT="$DIST/StampControl-v${VERSION}.apk"
 node "$ROOT/tools/sign_apk.mjs" "$BUILD/base.apk" "$OUT"
 
 # ---------- проверка ----------
+if python3 -c "import androguard" >/dev/null 2>&1; then
+  log "верификация APK (androguard: манифест, подписи, типы регистров):"
+  python3 "$ROOT/tools/verify_apk.py" "$OUT" 2>&1 | tail -8
+fi
 log "проверка aapt2 dump badging:"
 "$AAPT2" dump badging "$OUT" | head -12
 log "содержимое APK:"
