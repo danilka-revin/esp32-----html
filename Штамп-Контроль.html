@@ -159,7 +159,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padd
 @keyframes floatUp{0%{opacity:0;transform:translateY(4px) scale(.8)}25%{opacity:1;transform:translateY(-12px) scale(1)}100%{opacity:0;transform:translateY(-64px) scale(1)}}
 .stampHint{font-size:12.5px;color:var(--txt3);text-align:center;line-height:1.5}
 .stampHint b{color:var(--txt2);font-weight:500}
-.rowBtns{display:flex;gap:8px;width:100%;max-width:320px}
+.rowBtns{display:flex;gap:8px;width:100%;max-width:430px;align-items:stretch}
 
 /* ---------- кнопки ---------- */
 .btn{
@@ -256,7 +256,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padd
 .sparkCap{font-size:11.5px;color:var(--txt3);display:flex;justify-content:space-between;margin-top:4px}
 
 /* ---------- брак ---------- */
-.z-defect{display:flex;flex-direction:column}
+.z-defect{display:flex;flex-direction:column;justify-content:center;gap:14px}
 .defTop{display:flex;align-items:center;gap:16px}
 #badPct{font-size:40px;font-weight:500;line-height:1;color:var(--green)}
 #badPct.warn{color:var(--amber)}
@@ -268,12 +268,13 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padd
 #badState.warn{color:#ecc893;border-color:rgba(221,155,58,.4)}
 #badState.bad{color:#f2b8ba;border-color:rgba(229,72,77,.45);background:rgba(229,72,77,.1)}
 #btnDefect{
-  margin-top:auto;width:100%;min-height:56px;border-radius:var(--r-ctl);
+  flex:0 0 auto;min-width:124px;padding:0 18px;
+  min-height:56px;border-radius:var(--r-ctl);
   font-size:16px;font-weight:600;
   background:rgba(229,72,77,.16);color:#f2b8ba;border:1px solid rgba(229,72,77,.5);
   display:flex;align-items:center;justify-content:center;gap:10px;
   transition:transform .1s var(--ease),background-color .12s var(--ease);
-  touch-action:manipulation;
+  touch-action:manipulation;position:relative;overflow:hidden;
 }
 #btnDefect:active{transform:scale(.98);background:rgba(229,72,77,.24)}
 
@@ -554,6 +555,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padd
           <button id="btnStamp">Штамп<span class="cap">+1 деталь</span></button>
           <div class="stampHint">Каждое нажатие — <b>1 готовая деталь</b><br>Пробел — тоже штамп</div>
           <div class="rowBtns">
+            <button id="btnDefect">Брак</button>
             <button class="btn ghost" id="btnUndo">Отменить последнее</button>
           </div>
         </div>
@@ -625,8 +627,6 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padd
               Лимит: <b id="defLimitTxt">2,0%</b>
             </div>
           </div>
-          <div style="flex:1;min-height:8px"></div>
-          <button id="btnDefect">Брак</button>
         </div>
       </div>
 
