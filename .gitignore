@@ -5,6 +5,7 @@ tools/vendor/
 build/
 dist/
 *.apk
+!release/*.apk
 __pycache__/
 *.pyc
 .DS_Store
