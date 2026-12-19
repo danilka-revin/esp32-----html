@@ -104,6 +104,8 @@ log "3/6 smali → classes.dex"
 
 log "4/6 копирую веб-интерфейс в assets/"
 cp "$ROOT/app/index.html" "$BUILD/assets/index.html"
+# готовый к открытию файл для браузера — всегда в синхроне с app/index.html
+cp "$ROOT/app/index.html" "$ROOT/Штамп-Контроль.html"
 
 log "5/6 дописываю dex и assets в APK"
 (cd "$BUILD" && zip -q -X base.apk classes.dex && zip -q -X -r base.apk assets)
