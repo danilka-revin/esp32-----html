@@ -63,12 +63,19 @@ check('загрузка: экран настройки', visible('viewSetup'));
 check('легенда спектра на экране настройки', !!document.querySelector('.spectrumLegend'));
 check('план по умолчанию 600', $('inPlan').value === '600', $('inPlan').value);
 check('темп связан с планом', $('inRate').value === '75', $('inRate').value);
+check('смена задаётся в минутах (поле inDurMin)', $('inDurMin') && $('inDurMin').value === '480',
+  $('inDurMin') ? $('inDurMin').value : 'нет поля');
 
-$('inDurH').value = '12';
-$('inDurH').dispatchEvent(new window.Event('input', { bubbles: true }));
-check('темп пересчитан для 12ч', $('inRate').value === '50', $('inRate').value);
-$('inDurH').value = '8';
-$('inDurH').dispatchEvent(new window.Event('input', { bubbles: true }));
+$('inDurMin').value = '720';
+$('inDurMin').dispatchEvent(new window.Event('input', { bubbles: true }));
+check('темп пересчитан для 720 мин', $('inRate').value === '50', $('inRate').value);
+document.querySelector('#durChips .chip[data-min="720"]').click();
+check('чип выставляет минуты', $('inDurMin').value === '720', $('inDurMin').value);
+document.querySelector('#durChips .chip[data-min="480"]').click();
+check('возврат на 480 мин', $('inDurMin').value === '480' && $('inRate').value === '75',
+  $('inDurMin').value + '/' + $('inRate').value);
+
+check('нет вызовов structuredClone (совместимо со старыми браузерами)', !html.includes('structuredClone('));
 
 /* --- начало смены --- */
 $('btnStart').click();
