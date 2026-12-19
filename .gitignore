@@ -1,9 +1,10 @@
+# Зависимости и артефакты сборки
 node_modules/
+tools/node_modules/
+tools/vendor/
+build/
 dist/
-.vite/
-*.log
+*.apk
+__pycache__/
+*.pyc
 .DS_Store
-
-.cache/
-
-.venv/
